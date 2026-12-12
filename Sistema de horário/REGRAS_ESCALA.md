@@ -1,81 +1,57 @@
-# Regras de Negócio e Diretrizes de Escala - Farmácia Bethel
+# Escalas da Farmácia Bethel — Loja 1
 
-Este documento contém todas as regras mandatórias do sistema de geração automática de escala da Farmácia Bethel. Nenhuma alteração no código pode desrespeitar ou ignorar estas regras.
+A partir de dezembro de 2026, a geração segue as regras abaixo. Escalas salvas continuam como estão até que o administrador edite ou gere o mês novamente. Meses anteriores a dezembro de 2026 são históricos.
 
----
+## 1. Equipe do mês
 
-## 1. Definição do Ciclo Semanal
-- **Visão Geral (Público)**:
-  - **Início da Semana**: Domingo.
-  - **Fim da Semana**: Sábado.
-- **Na Página Admin**:
-  - **Início da Semana**: Segunda-feira.
-  - **Fim da Semana**: Domingo.
-- A contagem, trocas de turno e folgas ocorrem estritamente no ciclo de Segunda a Domingo.
+- Somente os balconistas ativos selecionados participam da escala 5x2. Cada semana de segunda a domingo tem cinco jornadas de oito horas e duas folgas em condições normais.
+- O cargo Administrador identifica o trabalho dos proprietários na escala. O acesso administrativo ao sistema continua independente desse cargo.
+- O cadastro mantém a escolha de sexo e aceita cadastros antigos pendentes sem inferir pelo nome.
+- O plantonista é opcional. Quando houver plantonista disponível selecionado para o mês, a geração o inclui somente no intermediário de sexta a domingo com menos de três balconistas em serviço. Ajustes e retiradas manuais valem por data. A falta de cadastro de plantonista, por si só, não dispara aviso.
 
----
+## 2. Turnos dos balconistas
 
-## 2. Estrutura de Turnos e Regra do 2º Turno
-- **1º Turno (Manhã)**: 08:00 às 15:00 (Prioritário)
-- **2º Turno (Intermediário)**: 07:00 às 11:00 e 16:00 às 20:00 (Exclusivo para 5 colaboradores)
-- **3º Turno (Noite)**: 15:00 às 22:00 (Prioritário)
+| Turno | Horários | Intervalo |
+| --- | --- | --- |
+| Abertura | 07h–16h | 11h–12h |
+| Intermediário | 08h–12h e 16h–20h | 12h–16h |
+| Fechamento | 13h–22h | 18h–19h |
 
-> 🛑 **REGRA MANDATÓRIA DO 2º TURNO**: O 2º Turno NUNCA é utilizado quando há 1, 2, 3, 4 ou 6 colaboradores (fica sempre vazio `------`). Ele é reservado exclusivamente para equipes de exatamente 5 colaboradores.
-> **Exceção Estética**: Também se coloca na Sexta-feira quando houver alguém de folga (`GREEN`), exibindo-o no segundo turno apenas por questão estética, pois ele estará de folga naquele dia.
+Nos dias em que trabalha, Djane fica no fechamento de segunda a quinta. Na sexta, fica na abertura ou no intermediário. O gerador não bloqueia a transição de quinta para sexta por descanso inferior a 11h. Essa preferência operacional requer conferência trabalhista.
 
----
+A distribuição automática de dois, três e quatro balconistas segue, respectivamente, 1/0/1, 1/1/1 e 2/0/2, na ordem abertura, intermediário e fechamento. Com apenas um, o padrão é fechamento, ressalvada a sexta de Djane. As escolhas manuais dos turnos dos balconistas são preservadas.
 
-## 3. Matriz de Distribuição por Quantidade de Colaboradores
+## 3. Cobertura dos proprietários
 
-### Com 1 Colaborador:
-- Alterna semanalmente entre o **1º Turno (Manhã)** e o **3º Turno (Noite)**.
+- José Rodrigues trabalha das 07h às 10h e das 15h às 18h.
+- Lindalva trabalha das 10h às 13h e das 18h às 22h.
+- Ambos entram diariamente quando selecionados e disponíveis, inclusive com intermediário. O gerador pode estender um período adjacente para cobrir uma lacuna, alternando a prioridade entre eles.
+- As horas dos proprietários aparecem nos resumos. Eles ficam fora do rodízio, das duas folgas obrigatórias e dos alertas de domingos, sexto dia e 42 horas. Seus horários contam para a cobertura.
 
-### Com 2 Colaboradores:
-- **1 no 1º Turno** e **1 no 3º Turno**.
-- Alternam de turno semana a semana.
-- Final de Semana: 1 trabalha no sábado e folga no domingo; o outro folga no sábado e trabalha no domingo.
+## 4. Folgas e rodízio
 
-### Com 3 Colaboradores (ex: MAURÍCIO, LILIAN, DJANE):
-- **Seg a Qui**: 1 no 1º Turno (Manhã) e 2 no 3º Turno (Noite).
-- Rodízio contínuo semanal para que todos alternem Manhã e Noite.
-- **Sábado**: 2 trabalham (1 T1, 1 T3) e 1 folga.
-- **Domingo**: 1 trabalha (quem folgou no sábado) e 2 folgam.
-- **Sextas**: Folga verde mensal rodiziada.
+- Para três ou quatro balconistas, a folga principal avança de segunda para terça, quarta, sexta e volta à segunda, com ajustes por disponibilidade. O ciclo continua entre meses e anos.
+- Os domingos alternam. A geração evita atribuir folga na segunda a quem folgou no domingo imediatamente anterior, inclusive ao consultar a escala salva do mês anterior.
+- Quem trabalha no domingo recebe uma segunda folga distribuída entre os dias permitidos. O sábado é uma alternativa para equilibrar o efetivo e revezar a folga de fim de semana entre todos. A quinta fica reservada ao trabalho regular.
 
-### Com 4 Colaboradores:
-- **2 no 1º Turno** e **2 no 3º Turno** (2º Turno vazio).
-- Grupos de 2 alternam semanalmente entre Manhã e Noite.
-- Finais de semana: 2 folgam no sábado e trabalham no domingo; 2 trabalham no sábado e folgam no domingo.
+## 5. Exceções
 
-### Com 5 Colaboradores (Caso Único com 2º Turno):
-- **2 no 1º Turno**, **1 no 2º Turno (Intermediário)** e **2 no 3º Turno**.
+- No aniversário, a folga ocupa uma das duas folgas da semana, inclusive na quinta ou no sábado. Se já for folga, o número de folgas permanece igual. Na segunda após domingo de folga prevalece a regra de evitar essa sequência.
+- Em feriado de segunda sem ninguém de folga, a geração pode transferir uma folga elegível para essa data.
+- As folgas aparecem em verde riscado no turno previsto. As férias incluem início e fim e aparecem em vermelho riscado no segundo turno. Os dois tipos de ausência ficam fora da cobertura.
 
-### Com 6 Colaboradores:
-- **3 no 1º Turno** e **3 no 3º Turno** (2º Turno vazio).
+## 6. Avisos Informativos (Admin)
+- **Aviso A — Domingos Consecutivos**: avisa já no 2º domingo seguido (cruzando meses) e informa quando excede o limite individual (`F` / pendente: domingos alternados; `M`: pelo menos 1 folga a cada 3 domingos).
+- **Aviso B — Menos de 2 Folgas na Semana**: conta apenas folgas explicitamente registradas (diferenciando dia trabalhado, folga explícita, férias, dia gerado sem atribuição e parte da semana ainda não gerada).
+- **Aviso C — Mais de 42h na Semana**: soma em minutos descontando intervalos; `42h00` não avisa, `42h01+` dispara aviso (somente para balconistas).
+- **Anti-duplicidade por Data (Bloqueante)**: cada funcionário só pode aparecer 1 vez por data (considerando Abertura, Intermediário, Fechamento, folga e férias), validado tanto no arrastar e soltar quanto no modal de edição do dia.
+- **Aviso de 6º Dia de Trabalho (Informativo)**: avisa se um fixo ficar escalado em 6 ou 7 datas distintas de trabalho na semana Segunda–Domingo (mesmo com carga <= 40h), permitindo salvar e retirando o aviso ao voltar para 5 dias.
+- **Preservação de Turnos Manuais**: a distribuição padrão vale na geração automática; ajustes manuais de turnos dos fixos são preservados ao salvar, reabrir e recarregar (o recálculo automático do plantonista altera apenas o próprio plantonista).
 
----
 
-## 4. Regra Mandatória da Folga Verde de Sexta-feira (Folga Mensal Prolongada / `GREEN`)
+## 7. Aba Detalhado, Horários Livres e Cobertura da Farmácia
+- **Aba Detalhado (semanal)**: exibe uma semana por vez (Domingo a Sábado no Admin e no Público, mantendo o cálculo semanal 5x2 de Segunda a Domingo no rodapé ("Resumo da escala · Seg DD/MM a Dom DD/MM") e nos avisos) com nomes, horários e intervalos visíveis diretamente dentro de cada dia, destaque discreto em Hoje e suporte à virada de mês e ano.
+- **Horários Livres com Precisão de Minutos**: cada colaborador aceita modo Contínuo (entrada, intervalo, retorno, saída) ou 2 Períodos (turno quebrado), permitindo períodos consecutivos (ex.: 13:00 → 13:00 sem sobreposição nem lacuna) e bloqueando sobreposições ou ordem inválida.
+- **Cobertura da Farmácia (Admin)**: valida cobertura minuto a minuto durante o expediente (padrão 07:00 às 22:00 ou horário específico da data), contando balconistas, administradores e plantonistas ativos, descontando intervalos, lacunas de turno quebrado, folgas e férias. Exibe prévia antes de salvar e aviso no próprio dia da aba Detalhado (somente Admin, permitindo salvar).
 
-### 4.1. Relação Sexta-Sábado-Domingo
-- **A folga mensal de sexta-feira do colaborador OCORRE OBRIGATORIAMENTE na semana em que ele FOLGA NO SÁBADO e TRABALHA NO DOMINGO**.
-- Sequência da semana de folga do colaborador:
-  - **Sexta-feira**: Folga Extra Mensal (**VERDE / GREEN**).
-  - **Sábado**: Folga Semanal (**OFF**).
-  - **Domingo**: Trabalho (**1º ou 3º Turno**).
-- 🛑 **É expressamente proibido** atribuir a folga verde da sexta-feira a quem trabalha no sábado.
-
----
-
-## 5. Rodízio Equitativo (Manhã vs Noite)
-- Colaboradores sem preferência de turno **DEVEM alternar semanalmente entre o 1º Turno (Manhã) e o 3º Turno (Noite)**.
-
----
-
-## 6. Regra Mandatória do FIXO NOITE Seg a Quinta
-- Se houver colaborador cadastrado como Fixo Noite Seg-Qui (`NIGHT_WEEKDAY`), este permanece no 3º Turno de Seg-Qui, e os demais alternam o 1º e 3º Turno.
-
----
-
-## 7. Plantonistas
-- Atuam exclusivamente nos dias e turnos cadastrados para plantão (ex: apenas fins de semana).
+- **Resumo Mensal e Resumo da Semana (Admin)**: o rodapé do Calendário exibe dias trabalhados, folgas explícitas e selo de Férias por pessoa; o rodapé do Detalhado exibe horas líquidas, folgas da semana (omitindo folgas zeradas dos administradores e plantonistas), selo de Férias, indicador de Semana incompleta para totais parciais, destaque por toque no colaborador e detalhe das horas com limite de aviso de **42h** para balconistas (42h00 normal; 42h01 destaca em vermelho e informa o excedente, preservando a geração padrão de 5×8h = 40h).
