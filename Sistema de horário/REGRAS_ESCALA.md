@@ -1,81 +1,66 @@
-# Regras de Negócio e Diretrizes de Escala - Farmácia Bethel
+# Regras de Negócio e Diretrizes da Escala 5x2 — Farmácia Bethel (Loja 1)
 
-Este documento contém todas as regras mandatórias do sistema de geração automática de escala da Farmácia Bethel. Nenhuma alteração no código pode desrespeitar ou ignorar estas regras.
-
----
-
-## 1. Definição do Ciclo Semanal
-- **Visão Geral (Público)**:
-  - **Início da Semana**: Domingo.
-  - **Fim da Semana**: Sábado.
-- **Na Página Admin**:
-  - **Início da Semana**: Segunda-feira.
-  - **Fim da Semana**: Domingo.
-- A contagem, trocas de turno e folgas ocorrem estritamente no ciclo de Segunda a Domingo.
+Este documento descreve as regras oficiais do regime exclusivo **5x2** da **Loja 1 (L1)** válido a partir de **Dezembro/2026** (meses anteriores permanecem preservados como histórico).
 
 ---
 
-## 2. Estrutura de Turnos e Regra do 2º Turno
-- **1º Turno (Manhã)**: 08:00 às 15:00 (Prioritário)
-- **2º Turno (Intermediário)**: 07:00 às 11:00 e 16:00 às 20:00 (Exclusivo para 5 colaboradores)
-- **3º Turno (Noite)**: 15:00 às 22:00 (Prioritário)
-
-> 🛑 **REGRA MANDATÓRIA DO 2º TURNO**: O 2º Turno NUNCA é utilizado quando há 1, 2, 3, 4 ou 6 colaboradores (fica sempre vazio `------`). Ele é reservado exclusivamente para equipes de exatamente 5 colaboradores.
-> **Exceção Estética**: Também se coloca na Sexta-feira quando houver alguém de folga (`GREEN`), exibindo-o no segundo turno apenas por questão estética, pois ele estará de folga naquele dia.
+## 1. Equipe Fixa, Duplas e Plantonista
+- A geração usa os funcionários ativos selecionados para o mês na Loja 1. O rodízio forma dois grupos com a equipe disponível e usa a experiência informada no cadastro para combinar novatos e experientes.
+- **Plantonista (identificado pela função, independente do nome)**: de **Sexta a Domingo**, quando houver **menos de 3 fixos trabalhando** na data, o plantonista disponível entra automaticamente no **Intermediário (`07h–11h` e `16h–20h`, intervalo `11h–16h`)**. Com `3` ou mais fixos, não entra automaticamente. De Segunda a Quinta nunca entra automaticamente. Retiradas e ajustes manuais por data são preservados.
+- **Sexo obrigatório no cadastro**: escolha explícita de `Masculino` ou `Feminino` validada ao salvar (cadastros antigos pendentes não sofrem inferência pelo nome e mantêm domingos alternados enquanto pendentes).
 
 ---
 
-## 3. Matriz de Distribuição por Quantidade de Colaboradores
-
-### Com 1 Colaborador:
-- Alterna semanalmente entre o **1º Turno (Manhã)** e o **3º Turno (Noite)**.
-
-### Com 2 Colaboradores:
-- **1 no 1º Turno** e **1 no 3º Turno**.
-- Alternam de turno semana a semana.
-- Final de Semana: 1 trabalha no sábado e folga no domingo; o outro folga no sábado e trabalha no domingo.
-
-### Com 3 Colaboradores (ex: MAURÍCIO, LILIAN, DJANE):
-- **Seg a Qui**: 1 no 1º Turno (Manhã) e 2 no 3º Turno (Noite).
-- Rodízio contínuo semanal para que todos alternem Manhã e Noite.
-- **Sábado**: 2 trabalham (1 T1, 1 T3) e 1 folga.
-- **Domingo**: 1 trabalha (quem folgou no sábado) e 2 folgam.
-- **Sextas**: Folga verde mensal rodiziada.
-
-### Com 4 Colaboradores:
-- **2 no 1º Turno** e **2 no 3º Turno** (2º Turno vazio).
-- Grupos de 2 alternam semanalmente entre Manhã e Noite.
-- Finais de semana: 2 folgam no sábado e trabalham no domingo; 2 trabalham no sábado e folgam no domingo.
-
-### Com 5 Colaboradores (Caso Único com 2º Turno):
-- **2 no 1º Turno**, **1 no 2º Turno (Intermediário)** e **2 no 3º Turno**.
-
-### Com 6 Colaboradores:
-- **3 no 1º Turno** e **3 no 3º Turno** (2º Turno vazio).
+## 2. Distribuição por Quantidade de Pessoas Trabalhando no Dia
+Ordem: **Abertura / Intermediário / Fechamento** (descontando folgas e férias):
+- **2 pessoas** → `1 / 0 / 1` (inclusive sábado e domingo)
+- **3 pessoas** → `1 / 1 / 1`
+- **4 pessoas** → `2 / 0 / 2`
+- **5 pessoas** → `2 / 1 / 2`
+- **6 pessoas** → `2 / 2 / 2`
 
 ---
 
-## 4. Regra Mandatória da Folga Verde de Sexta-feira (Folga Mensal Prolongada / `GREEN`)
-
-### 4.1. Relação Sexta-Sábado-Domingo
-- **A folga mensal de sexta-feira do colaborador OCORRE OBRIGATORIAMENTE na semana em que ele FOLGA NO SÁBADO e TRABALHA NO DOMINGO**.
-- Sequência da semana de folga do colaborador:
-  - **Sexta-feira**: Folga Extra Mensal (**VERDE / GREEN**).
-  - **Sábado**: Folga Semanal (**OFF**).
-  - **Domingo**: Trabalho (**1º ou 3º Turno**).
-- 🛑 **É expressamente proibido** atribuir a folga verde da sexta-feira a quem trabalha no sábado.
-
----
-
-## 5. Rodízio Equitativo (Manhã vs Noite)
-- Colaboradores sem preferência de turno **DEVEM alternar semanalmente entre o 1º Turno (Manhã) e o 3º Turno (Noite)**.
+## 3. Turnos e Intervalos
+- **Abertura (1º Turno)**: `07:00 às 16:00` (8h líquidas)
+  - 1 pessoa: almoço `13:00 às 14:00`.
+  - 2 pessoas: `11:00 às 12:00` e `12:00 às 13:00`.
+- **Intermediário (2º Turno)**: `07:00 às 11:00` e `16:00 às 20:00` (intervalo `11:00 às 16:00`, 8h líquidas). Cobre a janta das `17:00 às 18:00` quando presente.
+- **Fechamento (3º Turno)**: `13:00 às 22:00` (8h líquidas)
+  - 1 pessoa: janta `17:00 às 18:00`.
+  - 2 pessoas: `17:00 às 18:00` e `18:00 às 19:00`.
 
 ---
 
-## 6. Regra Mandatória do FIXO NOITE Seg a Quinta
-- Se houver colaborador cadastrado como Fixo Noite Seg-Qui (`NIGHT_WEEKDAY`), este permanece no 3º Turno de Seg-Qui, e os demais alternam o 1º e 3º Turno.
+## 4. Rodízio Semanal Contínuo (Segunda a Domingo)
+- Semana comum: **5 dias de 8h (40h)** + **2 folgas** (1 entre Terça e Sexta + 1 no fim de semana).
+- **Segunda comum com quatro fixos**: os 4 trabalham (`2 Abertura / 2 Fechamento`).
+- **Sábado e Domingo**: o grupo de referência do fechamento da segunda trabalha no sábado e folga no domingo; o outro folga no sábado e trabalha no domingo. Na semana seguinte, inverte (**domingos sempre A, B, A, B** para todos, inclusive na virada do mês/ano e mesmo com plantonista escalado).
+- **Terça a Sexta com quatro fixos**: 3 titulares (Abertura, Intermediário, Fechamento) + 1 cobertura. Na semana seguinte avança `Abertura → Intermediário → Fechamento → Cobertura → Abertura`.
 
 ---
 
-## 7. Plantonistas
-- Atuam exclusivamente nos dias e turnos cadastrados para plantão (ex: apenas fins de semana).
+## 5. Folgas, Feriados, Aniversários e Férias
+- **Folgas Ter–Sex com quatro fixos**: 1 pessoa por dia avançando `Terça → Quarta → Quinta → Sexta → Terça`.
+- **Feriado na Segunda**: se ninguém estiver de folga na segunda, transfere a folga de dia útil de 1 pessoa para a segunda (apenas naquela semana).
+- **Aniversário**: se cair em folga, mantém; se cair em dia de trabalho, transfere a folga de dia útil da semana para o aniversário e preserva a outra folga.
+- **Férias**: primeiro e último dia inclusivos; exibidas em **vermelho riscado** na linha do meio (2º turno), redistribuindo os disponíveis.
+- **Folgas**: exibidas em **verde riscado** no turno previsto (inclusive sábado e domingo), sem contar como trabalho.
+
+---
+
+## 6. Avisos Informativos (Admin)
+- **Aviso A — Domingos Consecutivos**: avisa já no 2º domingo seguido (cruzando meses) e informa quando excede o limite individual (`F` / pendente: domingos alternados; `M`: pelo menos 1 folga a cada 3 domingos).
+- **Aviso B — Menos de 2 Folgas na Semana**: conta apenas folgas explicitamente registradas (diferenciando dia trabalhado, folga explícita, férias, dia gerado sem atribuição e parte da semana ainda não gerada).
+- **Aviso C — Mais de 42h na Semana**: soma em minutos descontando intervalos; `42h00` não avisa, `42h01+` dispara aviso (plantonistas ficam fora desse aviso).
+- **Anti-duplicidade por Data (Bloqueante)**: cada funcionário só pode aparecer 1 vez por data (considerando Abertura, Intermediário, Fechamento, folga e férias), validado tanto no arrastar e soltar quanto no modal de edição do dia.
+- **Aviso de 6º Dia de Trabalho (Informativo)**: avisa se um fixo ficar escalado em 6 ou 7 datas distintas de trabalho na semana Segunda–Domingo (mesmo com carga <= 40h), permitindo salvar e retirando o aviso ao voltar para 5 dias.
+- **Preservação de Turnos Manuais**: a distribuição padrão vale na geração automática; ajustes manuais de turnos dos fixos são preservados ao salvar, reabrir e recarregar (o recálculo automático do plantonista altera apenas o próprio plantonista).
+
+
+## 7. Aba Detalhado, Horários Livres e Cobertura da Farmácia
+- **Aba Detalhado (semanal)**: exibe uma semana por vez (Domingo a Sábado no Admin e no Público, mantendo o cálculo semanal 5x2 de Segunda a Domingo no rodapé ("Resumo da escala · Seg DD/MM a Dom DD/MM") e nos avisos) com nomes, horários e intervalos visíveis diretamente dentro de cada dia, destaque discreto em Hoje e suporte à virada de mês e ano.
+- **Horários Livres com Precisão de Minutos**: cada colaborador aceita modo Contínuo (entrada, intervalo, retorno, saída) ou 2 Períodos (turno quebrado), permitindo períodos consecutivos (ex.: 13:00 → 13:00 sem sobreposição nem lacuna) e bloqueando sobreposições ou ordem inválida.
+- **Cobertura da Farmácia (Admin)**: valida cobertura minuto a minuto durante o expediente (padrão 07:00 às 22:00 ou horário específico da data), contando fixos e plantonistas ativos, descontando intervalos, lacunas de turno quebrado, folgas e férias. Exibe prévia antes de salvar e aviso no próprio dia da aba Detalhado (somente Admin, permitindo salvar).
+
+- **Resumo Mensal e Resumo da Semana (Admin)**: o rodapé do Calendário exibe dias trabalhados, folgas explícitas e selo de Férias por pessoa; o rodapé do Detalhado exibe horas líquidas, folgas da semana (omitindo folgas zeradas do plantonista), selo de Férias, indicador de Semana incompleta para totais parciais, destaque por toque no colaborador e detalhe das horas com limite de aviso em **42h** (42h00 normal; 42h01 destaca em vermelho e informa o excedente, preservando a geração padrão de 5×8h = 40h).
