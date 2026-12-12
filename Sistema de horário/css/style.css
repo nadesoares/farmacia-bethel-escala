@@ -868,6 +868,17 @@ body.is-admin .calendar-day-cell.has-copied-active .day-cell-actions {
   background: #ffffff;
 }
 
+/* Um nome por linha quando o intermediário é compartilhado. */
+.slot-item.shared-middle {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0.1rem;
+}
+
+.shared-middle .slot-slash {
+  display: none;
+}
+
 .slot-item:not(.empty-slot):hover {
   transform: translateY(-1px) scale(1.02);
   background: #ffffff !important;

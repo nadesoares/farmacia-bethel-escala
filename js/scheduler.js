@@ -162,6 +162,40 @@ const L1ScheduleRules = {
     return !this.isAdministrator(emp) && !this.isPlantonista(emp);
   },
 
+  requiresMiddleTurn(worker, employees) {
+    if (!worker?.employeeName) return false;
+    if (worker.isAdministrator || worker.isPlantonista || worker.shiftType === 'ADMINISTRADOR') return true;
+    const name = this.normalizeName(worker.employeeName);
+    const employee = employees?.find(e => e && this.normalizeName(e.name) === name);
+    return Boolean(employee && !this.isFixedEmployee(employee));
+  },
+
+  // Recebe cópias locais. A leitura de uma escala antiga não regrava o mês.
+  groupMiddleTurn(slots, employees) {
+    const middle = slots[1];
+    const present = new Set(middle.map(w => this.normalizeName(w.employeeName)));
+    for (const turn of [0, 2]) {
+      slots[turn] = slots[turn].filter(worker => {
+        if (!this.requiresMiddleTurn(worker, employees)) return true;
+        const name = this.normalizeName(worker.employeeName);
+        if (!present.has(name)) {
+          // Mudar a linha não muda os horários já registrados.
+          if (this.isWorkerWorking(worker)) {
+            const emp = employees?.find(e => e && this.normalizeName(e.name) === name);
+            if (!worker.periods?.length && this.isAdministrator(emp)) {
+              Object.assign(worker, this.getAdministratorSpec(emp));
+            }
+            if (worker.periods?.length) worker.customTime = true;
+          }
+          middle.push(worker);
+          present.add(name);
+        }
+        return false;
+      });
+    }
+    return slots;
+  },
+
   // O cargo na escala não participa da autenticação do sistema.
   administratorProfile(emp) {
     if (emp.adminProfile) return emp.adminProfile;
@@ -735,10 +769,11 @@ const L1ScheduleRules = {
       dstList.push(movedWorker);
     }
 
-    const wrongTurn = (worker, turn) => turn !== 1 && this.isWorkerWorking(worker) &&
-      (worker.isPlantonista || this.isPlantonistaByName(worker.employeeName, employees));
-    if (wrongTurn(movedWorker, targetTurnIndex) || wrongTurn(targetWorker, sourceTurnIndex)) {
-      return { ok: false, reason: 'O plantonista trabalha somente no Intermediário.' };
+    const conflict = targetTurnIndex !== 1 && this.requiresMiddleTurn(movedWorker, employees)
+      ? movedWorker
+      : sourceTurnIndex !== 1 && this.requiresMiddleTurn(targetWorker, employees) ? targetWorker : null;
+    if (conflict) {
+      return { ok: false, reason: `${conflict.employeeName} está fora do 5x2 e deve ficar no 2º turno (Intermediário).` };
     }
 
     // Verificação extra de férias cadastradas na data destino/origem (caso ainda não estivesse no slot)
@@ -811,7 +846,7 @@ const L1ScheduleRules = {
     const employees = Array.isArray(employeesList) ? employeesList : (store?.getEmployees ? store.getEmployees() : []);
     const activePlantonistas = employees.filter(e => e && e.status !== 'INACTIVE' && this.isPlantonista(e));
 
-    const slots = this.cloneSlotsArray(rawDayObj?.slots);
+    const slots = this.groupMiddleTurn(this.cloneSlotsArray(rawDayObj?.slots), employees);
     const administrators = new Map(employees.filter(emp => this.isAdministrator(emp))
       .map(emp => [this.normalizeName(emp.name), emp]));
     for (const list of slots) {
@@ -1163,6 +1198,12 @@ class PharmacyScheduler {
     // No mês em geração, usar os dias recém-calculados em vez dos dados antigos.
     const priorDay = sundayKey.slice(0, 7) !== generatedMonth
       ? this.store.getMonthSchedule?.(sundayKey.slice(0, 7))?.days?.[sundayKey] : generatedDays?.[sundayKey];
+    // Ao gerar meses em ordem inversa, a segunda já salva também é preservada.
+    const nextMonday = new Date(mondayDate);
+    nextMonday.setDate(nextMonday.getDate() + 7);
+    const nextKey = rules.formatIsoDate(nextMonday);
+    const savedMonday = weekDates[6].dateKey.startsWith(generatedMonth) && !nextKey.startsWith(generatedMonth)
+      ? this.store.getMonthSchedule?.(nextKey.slice(0, 7))?.days?.[nextKey] : null;
     const isBirthday = (birthday, date) => birthday && birthday.day === date.getDate() && birthday.month === date.getMonth() + 1;
     const atWork = (emp, dateKey) => !this.store.isEmployeeOnVacationOnDate?.(emp, dateKey);
 
@@ -1174,8 +1215,9 @@ class PharmacyScheduler {
       const previous = rules.findEmployeeInSlots(priorDay?.slots, name)?.worker;
       const previousSundayOff = previous ? rules.isWorkerDayOff(previous)
         : phase % 2 === 1 || isBirthday(birthday, previousSunday);
-      const sundayOff = phase % 2 === 0 || birthdayDate?.dayOfWeek === 0 ||
-        (previous && rules.isWorkerWorking(previous));
+      const nextMondayOff = rules.isWorkerDayOff(rules.findEmployeeInSlots(savedMonday?.slots, name)?.worker);
+      const sundayOff = !nextMondayOff && (phase % 2 === 0 || birthdayDate?.dayOfWeek === 0 ||
+        (previous && rules.isWorkerWorking(previous)));
       const days = new Set();
       const add = dow => {
         if (days.has(dow)) return;
@@ -1185,7 +1227,7 @@ class PharmacyScheduler {
       weekOffsByName.set(name, days);
       tueFriRoleByName[name] = phase === 3 ? 'COV' : phase;
       if (sundayOff) add(0);
-      const canRest = dow => (dow !== 1 || !previousSundayOff) &&
+      const canRest = dow => (dow !== 1 || !previousSundayOff) && (dow !== 0 || !nextMondayOff) &&
         atWork(emp, weekDates[dow === 0 ? 6 : dow - 1].dateKey);
       // O aniversário ocupa uma das duas folgas, inclusive na quinta ou no sábado.
       if (birthdayDate && canRest(birthdayDate.dayOfWeek)) add(birthdayDate.dayOfWeek);
@@ -1615,8 +1657,8 @@ class PharmacyScheduler {
           vacationList.push(admin);
           continue;
         }
-        const turn = L1ScheduleRules.administratorProfile(admin) === 'LATE' ? 2 : 0;
-        slots[turn].push({
+        // O perfil determina os dois períodos individuais, nunca a linha do calendário.
+        slots[1].push({
           employeeName: admin.name,
           color: dayOfWeek === 0 || dayOfWeek === 6 ? 'RED' : 'NORMAL',
           isAdministrator: true,
