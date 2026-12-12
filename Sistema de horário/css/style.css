@@ -864,6 +864,7 @@ body.is-admin .calendar-day-cell.has-copied-active .day-cell-actions {
 }
 
 .slot-turn-multi {
+  flex-wrap: wrap;
   background: #ffffff;
 }
 

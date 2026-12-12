@@ -1,58 +1,49 @@
-# Regras de Negócio e Diretrizes da Escala 5x2 — Farmácia Bethel (Loja 1)
+# Escalas da Farmácia Bethel — Loja 1
 
-Este documento descreve as regras oficiais do regime exclusivo **5x2** da **Loja 1 (L1)** válido a partir de **Dezembro/2026** (meses anteriores permanecem preservados como histórico).
+A partir de dezembro de 2026, a geração segue as regras abaixo. Escalas salvas continuam como estão até que o administrador edite ou gere o mês novamente. Meses anteriores a dezembro de 2026 são históricos.
 
----
+## 1. Equipe do mês
 
-## 1. Equipe Fixa, Duplas e Plantonista
-- A geração usa os funcionários ativos selecionados para o mês na Loja 1. O rodízio forma dois grupos com a equipe disponível e usa a experiência informada no cadastro para combinar novatos e experientes.
-- **Plantonista (identificado pela função, independente do nome)**: de **Sexta a Domingo**, quando houver **menos de 3 fixos trabalhando** na data, o plantonista disponível entra automaticamente no **Intermediário (`07h–11h` e `16h–20h`, intervalo `11h–16h`)**. Com `3` ou mais fixos, não entra automaticamente. De Segunda a Quinta nunca entra automaticamente. Retiradas e ajustes manuais por data são preservados.
-- **Sexo obrigatório no cadastro**: escolha explícita de `Masculino` ou `Feminino` validada ao salvar (cadastros antigos pendentes não sofrem inferência pelo nome e mantêm domingos alternados enquanto pendentes).
+- Somente os balconistas ativos selecionados participam da escala 5x2. Cada semana de segunda a domingo tem cinco jornadas de oito horas e duas folgas em condições normais.
+- O cargo Administrador identifica o trabalho dos proprietários na escala. O acesso administrativo ao sistema continua independente desse cargo.
+- O cadastro mantém a escolha de sexo e aceita cadastros antigos pendentes sem inferir pelo nome.
+- O plantonista é opcional. Quando houver plantonista disponível selecionado para o mês, a geração o inclui somente no intermediário de sexta a domingo com menos de três balconistas em serviço. Ajustes e retiradas manuais valem por data. A falta de cadastro de plantonista, por si só, não dispara aviso.
 
----
+## 2. Turnos dos balconistas
 
-## 2. Distribuição por Quantidade de Pessoas Trabalhando no Dia
-Ordem: **Abertura / Intermediário / Fechamento** (descontando folgas e férias):
-- **2 pessoas** → `1 / 0 / 1` (inclusive sábado e domingo)
-- **3 pessoas** → `1 / 1 / 1`
-- **4 pessoas** → `2 / 0 / 2`
-- **5 pessoas** → `2 / 1 / 2`
-- **6 pessoas** → `2 / 2 / 2`
+| Turno | Horários | Intervalo |
+| --- | --- | --- |
+| Abertura | 07h–16h | 11h–12h |
+| Intermediário | 08h–12h e 16h–20h | 12h–16h |
+| Fechamento | 13h–22h | 18h–19h |
 
----
+Nos dias em que trabalha, Djane fica no fechamento de segunda a quinta. Na sexta, fica na abertura ou no intermediário. O gerador não bloqueia a transição de quinta para sexta por descanso inferior a 11h. Essa preferência operacional requer conferência trabalhista.
 
-## 3. Turnos e Intervalos
-- **Abertura (1º Turno)**: `07:00 às 16:00` (8h líquidas)
-  - 1 pessoa: almoço `13:00 às 14:00`.
-  - 2 pessoas: `11:00 às 12:00` e `12:00 às 13:00`.
-- **Intermediário (2º Turno)**: `07:00 às 11:00` e `16:00 às 20:00` (intervalo `11:00 às 16:00`, 8h líquidas). Cobre a janta das `17:00 às 18:00` quando presente.
-- **Fechamento (3º Turno)**: `13:00 às 22:00` (8h líquidas)
-  - 1 pessoa: janta `17:00 às 18:00`.
-  - 2 pessoas: `17:00 às 18:00` e `18:00 às 19:00`.
+A distribuição automática de dois, três e quatro balconistas segue, respectivamente, 1/0/1, 1/1/1 e 2/0/2, na ordem abertura, intermediário e fechamento. Com apenas um, o padrão é fechamento, ressalvada a sexta de Djane. As escolhas manuais dos turnos dos balconistas são preservadas.
 
----
+## 3. Cobertura dos proprietários
 
-## 4. Rodízio Semanal Contínuo (Segunda a Domingo)
-- Semana comum: **5 dias de 8h (40h)** + **2 folgas** (1 entre Terça e Sexta + 1 no fim de semana).
-- **Segunda comum com quatro fixos**: os 4 trabalham (`2 Abertura / 2 Fechamento`).
-- **Sábado e Domingo**: o grupo de referência do fechamento da segunda trabalha no sábado e folga no domingo; o outro folga no sábado e trabalha no domingo. Na semana seguinte, inverte (**domingos sempre A, B, A, B** para todos, inclusive na virada do mês/ano e mesmo com plantonista escalado).
-- **Terça a Sexta com quatro fixos**: 3 titulares (Abertura, Intermediário, Fechamento) + 1 cobertura. Na semana seguinte avança `Abertura → Intermediário → Fechamento → Cobertura → Abertura`.
+- José Rodrigues trabalha das 07h às 10h e das 15h às 18h.
+- Lindalva trabalha das 10h às 13h e das 18h às 22h.
+- Ambos entram diariamente quando selecionados e disponíveis, inclusive com intermediário. O gerador pode estender um período adjacente para cobrir uma lacuna, alternando a prioridade entre eles.
+- As horas dos proprietários aparecem nos resumos. Eles ficam fora do rodízio, das duas folgas obrigatórias e dos alertas de domingos, sexto dia e 42 horas. Seus horários contam para a cobertura.
 
----
+## 4. Folgas e rodízio
 
-## 5. Folgas, Feriados, Aniversários e Férias
-- **Folgas Ter–Sex com quatro fixos**: 1 pessoa por dia avançando `Terça → Quarta → Quinta → Sexta → Terça`.
-- **Feriado na Segunda**: se ninguém estiver de folga na segunda, transfere a folga de dia útil de 1 pessoa para a segunda (apenas naquela semana).
-- **Aniversário**: se cair em folga, mantém; se cair em dia de trabalho, transfere a folga de dia útil da semana para o aniversário e preserva a outra folga.
-- **Férias**: primeiro e último dia inclusivos; exibidas em **vermelho riscado** na linha do meio (2º turno), redistribuindo os disponíveis.
-- **Folgas**: exibidas em **verde riscado** no turno previsto (inclusive sábado e domingo), sem contar como trabalho.
+- Para três ou quatro balconistas, a folga principal avança de segunda para terça, quarta, sexta e volta à segunda, com ajustes por disponibilidade. O ciclo continua entre meses e anos.
+- Os domingos alternam. A geração evita atribuir folga na segunda a quem folgou no domingo imediatamente anterior, inclusive ao consultar a escala salva do mês anterior.
+- Quem trabalha no domingo recebe uma segunda folga distribuída entre os dias permitidos. O sábado é uma alternativa para equilibrar o efetivo e revezar a folga de fim de semana entre todos. A quinta fica reservada ao trabalho regular.
 
----
+## 5. Exceções
+
+- No aniversário, a folga ocupa uma das duas folgas da semana, inclusive na quinta ou no sábado. Se já for folga, o número de folgas permanece igual. Na segunda após domingo de folga prevalece a regra de evitar essa sequência.
+- Em feriado de segunda sem ninguém de folga, a geração pode transferir uma folga elegível para essa data.
+- As folgas aparecem em verde riscado no turno previsto. As férias incluem início e fim e aparecem em vermelho riscado no segundo turno. Os dois tipos de ausência ficam fora da cobertura.
 
 ## 6. Avisos Informativos (Admin)
 - **Aviso A — Domingos Consecutivos**: avisa já no 2º domingo seguido (cruzando meses) e informa quando excede o limite individual (`F` / pendente: domingos alternados; `M`: pelo menos 1 folga a cada 3 domingos).
 - **Aviso B — Menos de 2 Folgas na Semana**: conta apenas folgas explicitamente registradas (diferenciando dia trabalhado, folga explícita, férias, dia gerado sem atribuição e parte da semana ainda não gerada).
-- **Aviso C — Mais de 42h na Semana**: soma em minutos descontando intervalos; `42h00` não avisa, `42h01+` dispara aviso (plantonistas ficam fora desse aviso).
+- **Aviso C — Mais de 42h na Semana**: soma em minutos descontando intervalos; `42h00` não avisa, `42h01+` dispara aviso (somente para balconistas).
 - **Anti-duplicidade por Data (Bloqueante)**: cada funcionário só pode aparecer 1 vez por data (considerando Abertura, Intermediário, Fechamento, folga e férias), validado tanto no arrastar e soltar quanto no modal de edição do dia.
 - **Aviso de 6º Dia de Trabalho (Informativo)**: avisa se um fixo ficar escalado em 6 ou 7 datas distintas de trabalho na semana Segunda–Domingo (mesmo com carga <= 40h), permitindo salvar e retirando o aviso ao voltar para 5 dias.
 - **Preservação de Turnos Manuais**: a distribuição padrão vale na geração automática; ajustes manuais de turnos dos fixos são preservados ao salvar, reabrir e recarregar (o recálculo automático do plantonista altera apenas o próprio plantonista).
@@ -61,6 +52,6 @@ Ordem: **Abertura / Intermediário / Fechamento** (descontando folgas e férias)
 ## 7. Aba Detalhado, Horários Livres e Cobertura da Farmácia
 - **Aba Detalhado (semanal)**: exibe uma semana por vez (Domingo a Sábado no Admin e no Público, mantendo o cálculo semanal 5x2 de Segunda a Domingo no rodapé ("Resumo da escala · Seg DD/MM a Dom DD/MM") e nos avisos) com nomes, horários e intervalos visíveis diretamente dentro de cada dia, destaque discreto em Hoje e suporte à virada de mês e ano.
 - **Horários Livres com Precisão de Minutos**: cada colaborador aceita modo Contínuo (entrada, intervalo, retorno, saída) ou 2 Períodos (turno quebrado), permitindo períodos consecutivos (ex.: 13:00 → 13:00 sem sobreposição nem lacuna) e bloqueando sobreposições ou ordem inválida.
-- **Cobertura da Farmácia (Admin)**: valida cobertura minuto a minuto durante o expediente (padrão 07:00 às 22:00 ou horário específico da data), contando fixos e plantonistas ativos, descontando intervalos, lacunas de turno quebrado, folgas e férias. Exibe prévia antes de salvar e aviso no próprio dia da aba Detalhado (somente Admin, permitindo salvar).
+- **Cobertura da Farmácia (Admin)**: valida cobertura minuto a minuto durante o expediente (padrão 07:00 às 22:00 ou horário específico da data), contando balconistas, administradores e plantonistas ativos, descontando intervalos, lacunas de turno quebrado, folgas e férias. Exibe prévia antes de salvar e aviso no próprio dia da aba Detalhado (somente Admin, permitindo salvar).
 
-- **Resumo Mensal e Resumo da Semana (Admin)**: o rodapé do Calendário exibe dias trabalhados, folgas explícitas e selo de Férias por pessoa; o rodapé do Detalhado exibe horas líquidas, folgas da semana (omitindo folgas zeradas do plantonista), selo de Férias, indicador de Semana incompleta para totais parciais, destaque por toque no colaborador e detalhe das horas com limite de aviso em **42h** (42h00 normal; 42h01 destaca em vermelho e informa o excedente, preservando a geração padrão de 5×8h = 40h).
+- **Resumo Mensal e Resumo da Semana (Admin)**: o rodapé do Calendário exibe dias trabalhados, folgas explícitas e selo de Férias por pessoa; o rodapé do Detalhado exibe horas líquidas, folgas da semana (omitindo folgas zeradas dos administradores e plantonistas), selo de Férias, indicador de Semana incompleta para totais parciais, destaque por toque no colaborador e detalhe das horas com limite de aviso de **42h** para balconistas (42h00 normal; 42h01 destaca em vermelho e informa o excedente, preservando a geração padrão de 5×8h = 40h).
