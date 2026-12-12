@@ -21,7 +21,9 @@ Nos dias em que trabalha, Djane fica no fechamento de segunda a quinta. Na sexta
 
 A distribuição automática de dois, três e quatro balconistas segue, respectivamente, 1/0/1, 1/1/1 e 2/0/2, na ordem abertura, intermediário e fechamento. Com apenas um, o padrão é fechamento, ressalvada a sexta de Djane. As escolhas manuais dos turnos dos balconistas são preservadas.
 
-## 3. Cobertura dos proprietários
+## 3. Intermediário e cobertura dos proprietários
+
+Todos os funcionários fora do 5x2 (administradores e plantonistas) ficam no 2º turno, junto ao balconista do intermediário quando houver. Cada pessoa mantém seus próprios períodos, pausas e horas. A regra vale para geração, edição, cópia e arraste, inclusive em trocas. Escalas já salvas são agrupadas na exibição sem precisar gerar o mês novamente.
 
 - José Rodrigues trabalha das 07h às 10h e das 15h às 18h.
 - Lindalva trabalha das 10h às 13h e das 18h às 22h.
@@ -31,7 +33,7 @@ A distribuição automática de dois, três e quatro balconistas segue, respecti
 ## 4. Folgas e rodízio
 
 - Para três ou quatro balconistas, a folga principal avança de segunda para terça, quarta, sexta e volta à segunda, com ajustes por disponibilidade. O ciclo continua entre meses e anos.
-- Os domingos alternam. A geração evita atribuir folga na segunda a quem folgou no domingo imediatamente anterior, inclusive ao consultar a escala salva do mês anterior.
+- Os domingos alternam. A geração automática não combina folga no domingo com folga na segunda imediatamente seguinte. Quando uma das datas está em outro mês, considera a escala já salva desse mês. O Admin pode marcar e salvar as duas folgas consecutivas manualmente. Cada data conta na sua própria semana de segunda a domingo. Gerar o mês novamente reaplica as regras automáticas.
 - Quem trabalha no domingo recebe uma segunda folga distribuída entre os dias permitidos. O sábado é uma alternativa para equilibrar o efetivo e revezar a folga de fim de semana entre todos. A quinta fica reservada ao trabalho regular.
 
 ## 5. Exceções
