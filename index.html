@@ -1628,6 +1628,7 @@ class Store {
   }
 
   logoutAdmin(clearTwoHourPass = false) {
+    delete window.L1DecemberReference;
     sessionStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
     localStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
     if (clearTwoHourPass) {
@@ -2423,7 +2424,7 @@ const L1ScheduleRules = {
     };
   },
 
-  recalculateDayIntervals(normalizedSlots) {
+  recalculateDayIntervals(normalizedSlots, preserveExistingPeriods=false) {
     if (!Array.isArray(normalizedSlots) || normalizedSlots.length < 3) return normalizedSlots;
 
     for (let t = 0; t < 3; t++) {
@@ -2436,7 +2437,7 @@ const L1ScheduleRules = {
           w.breakLabel = this.isWorkerVacation(w) ? 'Férias' : 'Folga';
           return;
         }
-        if (w.customTime || w.isPartialPlantao) {
+        if (w.customTime || w.isPartialPlantao || (preserveExistingPeriods && w.periods?.length)) {
           if (Array.isArray(w.periods) && w.periods.length > 0) {
             if (w.periods.length === 2) {
               const e1Min = this.parseTimeToMinutes(w.periods[0].end);
@@ -2460,7 +2461,12 @@ const L1ScheduleRules = {
         }
 
         const active=list.filter(x=>this.isWorkerWorking(x)&&!x.isAdministrator&&!x.isPlantonista);
-        const spec=w.isAdministrator||w.isPlantonista?this.getDefaultShiftSpec(t):this.getModeShiftSpec(t,w.color,active.indexOf(w),active.length);
+        let idx=active.indexOf(w);
+        if(active.length===2){
+          const other=active.find(x=>x!==w&&(x.customTime||(preserveExistingPeriods&&x.periods?.length)));
+          if(other){const early=this.getModeShiftSpec(t,w.color,0,2).breakStart;idx=other.breakStart===early?1:0;}
+        }
+        const spec=w.isAdministrator||w.isPlantonista?this.getDefaultShiftSpec(t):this.getModeShiftSpec(t,w.color,idx,active.length);
         w.shiftType = spec.shiftType;
         w.periods = spec.periods.map(p => ({ start: p.start, end: p.end }));
         w.breakStart = spec.breakStart;
@@ -2839,7 +2845,7 @@ const L1ScheduleRules = {
     }
 
     // 6. Garante recálculo oficial de horários/intervalos (preservando customTime por data)
-    this.recalculateDayIntervals(slots);
+    this.recalculateDayIntervals(slots, !options.isAutoGeneration);
 
     const reconciledDayObj = {
       ...rawDayObj,
@@ -2964,19 +2970,24 @@ class PharmacyScheduler {
     const active=this.store.getMonthEmployees(ym),allSaved=this.store.getAllSchedules();
     const clone=v=>JSON.parse(JSON.stringify(v)),norm=v=>rules.normalizeName(v),mod=(n,m)=>((n%m)+m)%m;
     const roles=['DJANE','LILIAN','MAURICIO'],byName=new Map(fixed.map(e=>[norm(e.name),e]));
-    const recent=Object.keys(allSaved).filter(k=>k<=ym&&allSaved[k]?.l1SundaySoloEmployeeId).sort().pop();
-    const soloId=this.pendingSundaySolo?.month===ym?this.pendingSundaySolo.id:(existing?.l1SundaySoloEmployeeId||allSaved[recent]?.l1SundaySoloEmployeeId);
-    const solo=fixed.find(e=>e.id===soloId)||byName.get('DJANE')||fixed[0],map=new Map([['DJANE',solo]]);
-    for(const role of roles.slice(1)){const same=byName.get(role);if(same&&!Array.from(map.values()).includes(same))map.set(role,same);}
-    for(const role of roles)if(!map.has(role))map.set(role,fixed.find(e=>!Array.from(map.values()).includes(e)));
-    const changed=roles.some(role=>norm(map.get(role).name)!==role);
-    const rotation=['MAURICIO','LILIAN','DJANE'].map(role=>byName.get(role)||map.get(role));
+    const getTeam=weekMonth=>{
+      const recent=Object.keys(allSaved).filter(k=>k<=weekMonth&&(weekMonth<'2026-12'||k>='2026-12')&&allSaved[k]?.l1SundaySoloEmployeeId).sort().pop();
+      const soloId=weekMonth===ym&&this.pendingSundaySolo?.month===ym?this.pendingSundaySolo.id:allSaved[recent]?.l1SundaySoloEmployeeId;
+      const solo=fixed.find(e=>e.id===soloId)||byName.get('DJANE')||fixed[0],map=new Map([['DJANE',solo]]);
+      for(const role of roles.slice(1)){const same=byName.get(role);if(same&&!Array.from(map.values()).includes(same))map.set(role,same);}
+      for(const role of roles)if(!map.has(role))map.set(role,fixed.find(e=>!Array.from(map.values()).includes(e)));
+      return {solo,map,changed:roles.some(role=>norm(map.get(role).name)!==role)};
+    };
+    const monthTeam=getTeam(ym);
+    const rotation=['MAURICIO','LILIAN','DJANE'].map(role=>byName.get(role)||monthTeam.map.get(role));
     if(new Set(rotation.map(e=>e.id)).size!==3)rotation.splice(0,3,...fixed);
     const epoch=Date.UTC(2026,11,6),days={};
     for(let d=1;d<=new Date(year,month,0).getDate();d++){
       const dt=new Date(year,month-1,d),dow=dt.getDay(),key=rules.formatIsoDate(dt),old=existing?.days?.[key];
       if(old?.slots?.some(s=>(Array.isArray(s)?s:s.workers||[]).length)){days[key]=clone(old);continue;}
       const wi=Math.floor((Date.UTC(year,month-1,d)-epoch)/(7*86400000));
+      const weekMonth=rules.formatIsoDate(rules.getSundayOfWeek(dt)).slice(0,7);
+      const {map,changed}=getTeam(weekMonth);
       const baseDay=(mod(wi,2)===0?6:13)+dow;
       const base=reference.days['2026-12-'+String(baseDay).padStart(2,'0')];
       if(!base)throw new Error('Espelho incompleto em '+key);
@@ -3012,7 +3023,7 @@ class PharmacyScheduler {
       days[key]=rules.reconcileDayObj(raw,key,active,this.store,{isManualEdit:false,isAutoGeneration:true}).dayObj;
     }
     return {...(existing||{}),yearMonth:ym,year,month,storeId:'loja1',regime:'5x2',selectedEmployeeIds:selectedIds,
-      l1OwnerSelection:true,l1SundaySoloEmployeeId:solo.id,generatedAt:new Date().toISOString(),days};
+      l1OwnerSelection:true,l1SundaySoloEmployeeId:monthTeam.solo.id,generatedAt:new Date().toISOString(),days};
   }
 
   resolveTeamStructure(regularEmps) {
@@ -5578,10 +5589,13 @@ class CalendarManager {
     // Se o colaborador estava trabalhando (não era folga), ajusta cor de dia útil vs fim de semana.
     // Preserva customTime quando permanece no mesmo turno (ex.: troca entre datas); se mudar de turno, adota o padrão do turno destino (exceto plantão parcial).
     if (!workerObj.isDayOff && workerObj.color !== 'GREEN') {
-      if(!workerObj.customTime && !workerObj.isAdministrator && !workerObj.isPlantonista) workerObj.color = isWeekend ? 'RED' : 'NORMAL';
-      const changedTurn = (sourceTurnIndex !== null && sourceTurnIndex !== turnIndex);
-      if (changedTurn && !workerObj.isPartialPlantao && !workerObj.isAdministrator) {
-        delete workerObj.customTime;
+      const changedTurn=sourceTurnIndex!==null&&sourceTurnIndex!==turnIndex;
+      if(!workerObj.isAdministrator&&!workerObj.isPlantonista&&!workerObj.isPartialPlantao){
+        const color=isWeekend?'RED':'NORMAL';
+        if(changedTurn||(!workerObj.customTime&&workerObj.color!==color)){
+          workerObj.color=color;
+          delete workerObj.customTime;delete workerObj.periods;delete workerObj.breakStart;delete workerObj.breakEnd;delete workerObj.breakLabel;
+        }
       }
     }
   }
@@ -6526,7 +6540,7 @@ class CalendarManager {
 
   /**
    * Semana operacional/trabalhista da 5x2 (Domingo a Sábado) correspondente à semana visual (Domingo a Sábado).
-   * Ex.: quando a tela exibe Dom 06/12 a Sáb 12/12, a semana operacional da 5x2 é Seg 07/12 a Dom 13/12.
+   * Inclui viradas de mês e de ano sem alterar o início no domingo.
    */
   getDetailedOperationalWeekDates() {
     const visualWeek = this.getDetailedWeekDates();
@@ -6617,7 +6631,7 @@ class CalendarManager {
       const isToday = (wd.dateKey === todayKey);
 
       const normalizedSlots = rawDay ? this.normalizeDaySlots(rawDay.slots) : [[], [], []];
-      const coverage = (rules && isDayGenerated && ym >= rules.EFFECTIVE_FROM)
+      const coverage = (rules && isDayGenerated)
         ? rules.analyzeDayCoverage(rawDay, wd.dateKey, true)
         : null;
       const hasCoverageAlert = Boolean(isAdmin && coverage && coverage.gaps && coverage.gaps.length > 0);
@@ -7061,7 +7075,7 @@ class CalendarManager {
   }
 
   renderWeeklySummaryStats(statsContainer, titleEl, incompleteBadge, rules, validator) {
-    // Regra 5x2: cálculo semanal sempre de Domingo a Sábado (ex.: tela Dom 06/12–Sáb 12/12 -> Resumo Seg 07/12 a Dom 13/12)
+    // Regra 5x2: cálculo semanal de domingo a sábado, igual à semana visual.
     const weekDates = this.getDetailedOperationalWeekDates();
     const allSchedules = this.store.getAllSchedules() || {};
     const limitMinutes = rules?.WEEKLY_LIMIT_MINUTES || (42 * 60);
