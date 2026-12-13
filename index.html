@@ -2048,7 +2048,7 @@ const L1ScheduleRules = {
       bs=weekend?(early?'11:00':'12:00'):(count>1&&!early?'12:00':'11:00');
     }else{
       start=weekend?'11:00':'13:00';end='22:00';
-      bs=weekend?(early?'15:00':'16:00'):(early?'17:00':'18:00');
+      bs=weekend?(early?'15:00':'16:00'):(count===1||early?'17:00':'18:00');
     }
     const be=this.formatMinutesToHHMM(this.parseTimeToMinutes(bs)+60);
     return {...spec,periods:[{start,end}],breakStart:bs,breakEnd:be,
@@ -4894,8 +4894,7 @@ class CalendarManager {
         `;
       } else {
         const chips = workers.map(w => {
-          const displayColor=w.isVacation||w.isDayOff||w.color==='GREEN'?w.color:(isWeekend||isHoliday||(w.color==='RED'&&L1ScheduleRules.computeWorkerNetMinutes(w,turnIndex)===600)?'RED':'NORMAL');
-            const colorClass = `color-${(displayColor || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
+          const colorClass = `color-${(w.color || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
           const vacSuffix = w.isVacation ? ' (Férias)' : '';
           return `<span class="worker-chip ${colorClass}" style="font-size: 0.76rem; padding: 2px 7px;">${w.employeeName}${vacSuffix}</span>`;
         }).join('<span class="slot-slash" style="color: #64748b; font-weight: 700; margin: 0 4px; align-self: center;">/</span>');
@@ -5212,7 +5211,7 @@ class CalendarManager {
         <div class="col-header weekday-col">QUARTA</div>
         <div class="col-header weekday-col">QUINTA</div>
         <div class="col-header weekday-col">SEXTA</div>
-        <div class="col-header weekday-col">SÁBADO</div>
+        <div class="col-header ${this.getYearMonthKey()==='2026-12'?'weekend-col':'weekday-col'}">SÁBADO</div>
       `;
     }
 
@@ -5280,7 +5279,7 @@ class CalendarManager {
       }
 
       const dateObj = new Date(this.currentYear, this.currentMonth - 1, day);
-      const isWeekend = (dateObj.getDay() === 0);
+      const isWeekend = (dateObj.getDay() === 0 || (dateKey.startsWith('2026-12') && dateObj.getDay() === 6));
       const isHoliday = Boolean(holidaysMap[dateKey]);
       const holidayName = holidaysMap[dateKey] || '';
       const isToday = isCurrentActualMonth && (today.getDate() === day);
@@ -5460,7 +5459,10 @@ class CalendarManager {
           slotEl.className = 'slot-item slot-turn-multi';
           if (turnIndex === 1 && workersInTurn.length > 1) slotEl.classList.add('shared-middle');
           const chipsElements = workersInTurn.map((w, wIdx) => {
-            const colorClass = `color-${(w.color || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
+            const legacyDecember=dateKey.startsWith('2026-12');
+            const displayColor=w.isVacation||w.isDayOff||w.color==='GREEN'||legacyDecember ? w.color
+              : (isWeekend||isHoliday||(w.color==='RED'&&L1ScheduleRules.computeWorkerNetMinutes(w,turnIndex)===600)?'RED':'NORMAL');
+            const colorClass = `color-${(displayColor || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
             const tip = window.L1ScheduleRules ? window.L1ScheduleRules.describeWorkerSchedule(w, turnIndex) : '';
             const safeTip = tip ? tip.replace(/"/g, '&quot;') : '';
             return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}</span>`;
@@ -6281,6 +6283,8 @@ class CalendarManager {
       CONSECUTIVE_SUNDAYS: '📅',
       INCOMPLETE_WEEK: '📋',
       LOW_DAYS_OFF: '🛌',
+      HIGH_DAYS_OFF: '🛌',
+      WEEKLY_UNDERHOURS: '⏱️',
       WEEKLY_OVERTIME: '⏱️',
       UNCOVERED_TURNS: '🚨',
       REINFORCEMENT_NEEDED: '🛡️'
@@ -6627,7 +6631,7 @@ class CalendarManager {
       const monthGenerated = validator ? validator.hasScheduleDataForMonth(allSchedules, ym) : Boolean(monthSched?.days);
       const rawDay = monthSched?.days?.[wd.dateKey] || null;
       const isDayGenerated = Boolean(monthGenerated && rawDay);
-      const isWeekend = (wd.dayOfWeek === 0 || Boolean(getBrazilianHolidays(wd.year)[wd.dateKey]));
+      const isWeekend = (wd.dayOfWeek === 0 || (wd.dateKey.startsWith('2026-12') && wd.dayOfWeek===6) || Boolean(getBrazilianHolidays(wd.year)[wd.dateKey]));
       const isToday = (wd.dateKey === todayKey);
 
       const normalizedSlots = rawDay ? this.normalizeDaySlots(rawDay.slots) : [[], [], []];
@@ -6709,7 +6713,7 @@ class CalendarManager {
               }
             }
 
-            const nameColorCls = (isWeekend || (w.color === 'RED' && rules?.computeWorkerNetMinutes(w,t) === 600)) ? 'is-weekend-name' : '';
+            const nameColorCls = (isWeekend || (w.color === 'RED' && (wd.dateKey.startsWith('2026-12') || rules?.computeWorkerNetMinutes(w,t) === 600))) ? 'is-weekend-name' : '';
             workingCards.push(`
               <div class="detailed-worker-card is-working-card turn-accent-${t}" ${dragAttrs}>
                 <div class="detailed-worker-name ${nameColorCls}">${safeName}</div>
