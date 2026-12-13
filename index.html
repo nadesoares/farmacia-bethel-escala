@@ -5409,6 +5409,12 @@ class CalendarManager {
       const day=dateObj.getDate(),month=dateObj.getMonth()+1,year=dateObj.getFullYear();
       const dateKey=L1ScheduleRules.formatIsoDate(dateObj),ym=dateKey.slice(0,7);
       const adjacent=ym!==activeMonth;
+      if(adjacent&&!this.store.isAdmin()){
+        const emptyCell=document.createElement('div');
+        emptyCell.className='calendar-day-cell other-month';
+        gridEl.appendChild(emptyCell);
+        continue;
+      }
       const rawDayData=schedules[ym]?.days?.[dateKey]||{dayNumber:day,dayOfWeek:dateObj.getDay(),slots:[]};
       const normalizedSlots=this.normalizeDaySlots(rawDayData.slots);
       const birthdayNames=birthdayMap[month+'-'+day]||[];
