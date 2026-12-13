@@ -16,6 +16,12 @@
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   
   <link rel="stylesheet" href="css/style.css?v=13.6">
+  <style>
+    /* Datas vizinhas mantêm as cores de feriado e a legibilidade dos nomes. */
+    .calendar-day-cell.adjacent-month { border-style:dashed; }
+    .calendar-day-cell.adjacent-month:not(.is-weekend):not(.is-holiday):not(.is-today) { background:#f1f5f9; }
+    .calendar-day-cell.adjacent-month .day-header-badge { font-size:0.72em; white-space:nowrap; }
+  </style>
   <link rel="stylesheet" href="css/print.css?v=10.1" media="print">
 </head>
 <body>
@@ -5359,16 +5365,16 @@ class CalendarManager {
     const totalDaysInMonth = new Date(this.currentYear, this.currentMonth, 0).getDate();
     const firstDayIndex = firstDayDate.getDay();
 
-    for (let i = 0; i < firstDayIndex; i++) {
-      const emptyCell = document.createElement('div');
-      emptyCell.className = 'calendar-day-cell other-month';
-      gridEl.appendChild(emptyCell);
+    const totalCells=Math.max(35,Math.ceil((firstDayIndex+totalDaysInMonth)/7)*7);
+    const activeMonth=this.getYearMonthKey();
+    const allSchedules=this.store.getAllSchedules()||{};
+    const schedules={...allSchedules,[activeMonth]:schedule};
+    const todayKey=L1ScheduleRules.formatIsoDate(new Date());
+    const holidaysByYear=new Map();
+    const hasWorkers=new Map();
+    for(const [ym,s] of Object.entries(schedules)){
+      hasWorkers.set(ym,Boolean(s?.days&&Object.values(s.days).some(d=>(d.slots||[]).some(slot=>(slot.workers||[]).length>0))));
     }
-
-    const today = new Date();
-    const isCurrentActualMonth = (today.getFullYear() === this.currentYear && (today.getMonth() + 1) === this.currentMonth);
-
-    const holidaysMap = getBrazilianHolidays(this.currentYear);
 
     // Mapeamento de aniversariantes do mês atual
     const activeEmps = (this.store.getEmployees() || []).filter(e => e.status !== 'INACTIVE');
@@ -5391,23 +5397,22 @@ class CalendarManager {
           bDay = parseInt(parts[1], 10);
         }
       }
-      if (bMonth === this.currentMonth && !isNaN(bDay) && bDay >= 1 && bDay <= 31) {
-        if (!birthdayMap[bDay]) birthdayMap[bDay] = [];
-        birthdayMap[bDay].push(emp.name);
+      if(bMonth>=1&&bMonth<=12&&!isNaN(bDay)&&bDay>=1&&bDay<=31){
+        const key=bMonth+'-'+bDay;
+        if(!birthdayMap[key])birthdayMap[key]=[];
+        birthdayMap[key].push(emp.name);
       }
     });
 
-    const hasSavedWorkersInMonth = Boolean(
-      schedule &&
-      schedule.days &&
-      Object.values(schedule.days).some(d => (d.slots || []).some(s => (s.workers || []).length > 0))
-    );
-
-    for (let day = 1; day <= totalDaysInMonth; day++) {
-      const dateKey = `${this.currentYear}-${String(this.currentMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const rawDayData = (schedule.days && schedule.days[dateKey]) || { dayNumber: day, slots: [] };
-      const normalizedSlots = this.normalizeDaySlots(rawDayData.slots);
-      const vacEmpsOnDay = (hasSavedWorkersInMonth && this.store.getEmployeesOnVacationOnDate) ? this.store.getEmployeesOnVacationOnDate(dateKey) : [];
+    for(let i=0;i<totalCells;i++){
+      const dateObj=new Date(this.currentYear,this.currentMonth-1,1-firstDayIndex+i);
+      const day=dateObj.getDate(),month=dateObj.getMonth()+1,year=dateObj.getFullYear();
+      const dateKey=L1ScheduleRules.formatIsoDate(dateObj),ym=dateKey.slice(0,7);
+      const adjacent=ym!==activeMonth;
+      const rawDayData=schedules[ym]?.days?.[dateKey]||{dayNumber:day,dayOfWeek:dateObj.getDay(),slots:[]};
+      const normalizedSlots=this.normalizeDaySlots(rawDayData.slots);
+      const birthdayNames=birthdayMap[month+'-'+day]||[];
+      const vacEmpsOnDay = (hasWorkers.get(ym) && this.store.getEmployeesOnVacationOnDate) ? this.store.getEmployeesOnVacationOnDate(dateKey) : [];
       if (vacEmpsOnDay.length > 0) {
         const vacNamesSet = new Set(vacEmpsOnDay.map(e => (e.name || '').trim().toUpperCase()));
         normalizedSlots[0] = normalizedSlots[0].filter(w => !vacNamesSet.has((w.employeeName || '').trim().toUpperCase()));
@@ -5418,11 +5423,12 @@ class CalendarManager {
         });
       }
 
-      const dateObj = new Date(this.currentYear, this.currentMonth - 1, day);
-      const isWeekend = dateObj.getDay() === 0;
-      const isHoliday = Boolean(holidaysMap[dateKey]);
-      const holidayName = holidaysMap[dateKey] || '';
-      const isToday = isCurrentActualMonth && (today.getDate() === day);
+      if(!holidaysByYear.has(year))holidaysByYear.set(year,getBrazilianHolidays(year));
+      const holidaysMap=holidaysByYear.get(year);
+      const isWeekend=dateObj.getDay()===0;
+      const isHoliday=Boolean(holidaysMap[dateKey]);
+      const holidayName=holidaysMap[dateKey]||'';
+      const isToday=todayKey===dateKey;
 
       const isCopiedSource = Boolean(this.copiedDayData && this.copiedDayData.dateKey === dateKey);
       const hasCopied = Boolean(this.copiedDayData && this.copiedDayData.slots);
@@ -5430,6 +5436,10 @@ class CalendarManager {
       const dayCell = document.createElement('div');
       dayCell.className = `calendar-day-cell ${isWeekend ? 'is-weekend' : ''} ${isHoliday ? 'is-holiday' : ''} ${isToday ? 'is-today' : ''} ${isCopiedSource ? 'is-copied-source' : ''} ${hasCopied ? 'has-copied-active' : ''}`;
       dayCell.dataset.dateKey = dateKey;
+      if(adjacent){
+        dayCell.classList.add('adjacent-month');
+        dayCell.dataset.adjacentMonth=ym;
+      }
       if (isHoliday) {
         dayCell.title = `Feriado Nacional: ${holidayName}`;
       }
@@ -5446,7 +5456,8 @@ class CalendarManager {
 
       const dayHeader = document.createElement('span');
       dayHeader.className = 'day-header-badge';
-      dayHeader.textContent = day;
+      dayHeader.textContent=adjacent?String(day).padStart(2,'0')+'/'+String(month).padStart(2,'0'):day;
+      dayHeader.title=dateKey.split('-').reverse().join('/');
       topRow.appendChild(dayHeader);
 
       if (isToday) {
@@ -5465,11 +5476,11 @@ class CalendarManager {
         topRow.appendChild(holBadge);
       }
 
-      if (birthdayMap[day] && birthdayMap[day].length > 0) {
+      if (birthdayNames.length > 0) {
         const bBadge = document.createElement('span');
         bBadge.className = 'birthday-badge-tag';
-        bBadge.textContent = '🎂 ' + birthdayMap[day].join(', ');
-        bBadge.title = `Aniversariante(s): ${birthdayMap[day].join(', ')} (Clique para comemorar! 🎉)`;
+        bBadge.textContent = '🎂 ' + birthdayNames.join(', ');
+        bBadge.title = `Aniversariante(s): ${birthdayNames.join(', ')} (Clique para comemorar! 🎉)`;
         bBadge.addEventListener('click', (e) => {
           e.stopPropagation();
           const rect = bBadge.getBoundingClientRect();
@@ -5558,7 +5569,7 @@ class CalendarManager {
 
       topbarEl.appendChild(dayHeaderGroup);
 
-      if (this.store.isAdmin()) {
+      if (this.store.isAdmin() && !adjacent) {
         const actionsEl = document.createElement('div');
         actionsEl.className = 'day-cell-actions';
 
@@ -5605,12 +5616,12 @@ class CalendarManager {
             const colorClass = `color-${(displayColor || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
             const tip = window.L1ScheduleRules ? window.L1ScheduleRules.describeWorkerSchedule(w, turnIndex) : '';
             const safeTip = tip ? tip.replace(/"/g, '&quot;') : '';
-            return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}${heLabel}</span>`;
+            return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()&&!adjacent}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}${heLabel}</span>`;
           }).join('<span class="slot-slash">/</span>');
           slotEl.innerHTML = chipsElements;
         }
 
-        if (this.store.isAdmin()) {
+        if (this.store.isAdmin() && !adjacent) {
           this.attachSlotDragAndDrop(slotEl, dateKey, turnIndex);
         }
 
@@ -5620,6 +5631,11 @@ class CalendarManager {
       dayCell.appendChild(slotsContainer);
 
       dayCell.addEventListener('click', () => {
+        if(adjacent&&this.store.isAdmin()){
+          // Os dias vizinhos são uma prévia. Abrir o mês real antes de editar.
+          this.currentYear=year;this.currentMonth=month;this.render();
+          return;
+        }
         if (this.store.isAdmin()) {
           if (this.hasJustDragged) {
             this.hasJustDragged = false;
@@ -5632,14 +5648,6 @@ class CalendarManager {
       gridEl.appendChild(dayCell);
     }
 
-    const totalRenderedCells = firstDayIndex + totalDaysInMonth;
-    const targetTotalCells = totalRenderedCells > 35 ? 42 : 35;
-    const remainingCells = targetTotalCells - totalRenderedCells;
-    for (let i = 0; i < remainingCells; i++) {
-      const emptyCell = document.createElement('div');
-      emptyCell.className = 'calendar-day-cell other-month';
-      gridEl.appendChild(emptyCell);
-    }
   }
 
   attachSlotDragAndDrop(slotEl, dateKey, turnIndex) {
