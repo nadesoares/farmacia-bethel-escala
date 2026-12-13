@@ -5617,12 +5617,10 @@ class CalendarManager {
           if (turnIndex === 1 && workersInTurn.length > 1) slotEl.classList.add('shared-middle');
           const chipsElements = workersInTurn.map((w, wIdx) => {
             const displayColor=L1ScheduleRules.getDisplayWorkerColor(w,turnIndex,dateKey);
-            const he=L1ScheduleRules.getOvertimeInfo(w,turnIndex,dateKey);
-            const heLabel=this.store.isAdmin()&&he.kind?' · '+L1ScheduleRules.getOvertimeLabel(he):'';
             const colorClass = `color-${(displayColor || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
             const tip = window.L1ScheduleRules ? window.L1ScheduleRules.describeWorkerSchedule(w, turnIndex) : '';
             const safeTip = tip ? tip.replace(/"/g, '&quot;') : '';
-            return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()&&!adjacent}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}${heLabel}</span>`;
+            return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()&&!adjacent}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}</span>`;
           }).join('<span class="slot-slash">/</span>');
           slotEl.innerHTML = chipsElements;
         }
@@ -6926,11 +6924,9 @@ class CalendarManager {
             }
 
             const nameColorCls = rules?.getDisplayWorkerColor(w,t,wd.dateKey)==='RED' ? 'is-weekend-name' : '';
-            const he=rules.getOvertimeInfo(w,t,wd.dateKey);
-            const heLabel=isAdmin&&he.kind?' · '+rules.getOvertimeLabel(he)+(he.pending?' (pendente)':' · '+rules.formatMinutesToLabel(he.minutes)):'';
             workingCards.push(`
               <div class="detailed-worker-card is-working-card turn-accent-${t}" ${dragAttrs}>
-                <div class="detailed-worker-name ${nameColorCls}">${safeName}${heLabel}</div>
+                <div class="detailed-worker-name ${nameColorCls}">${safeName}</div>
                 ${linesHtml}
               </div>
             `);
