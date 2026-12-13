@@ -2038,6 +2038,18 @@ const L1ScheduleRules = {
     };
   },
 
+  // As cores do dia e a modalidade do colaborador são independentes.
+  getWorkerModeColor(worker, turnIndex, dateKey) {
+    if(this.isWorkerVacation(worker))return 'RED';
+    if(this.isWorkerDayOff(worker))return 'GREEN';
+    if(worker?.color!=='RED')return 'NORMAL';
+    // Dados históricos de dezembro guardam o vermelho antigo do calendário,
+    // inclusive nas jornadas normais de 8h e dos proprietários. Não alterar o espelho.
+    if(String(dateKey||'').startsWith('2026-12-') && !worker.modeExplicit &&
+       this.computeWorkerNetMinutes(worker,turnIndex)!==600)return 'NORMAL';
+    return 'RED';
+  },
+
   getModeShiftSpec(turnIndex,color,index=0,count=1) {
     const spec=this.getDefaultShiftSpec(turnIndex);
     if(turnIndex===1)return spec;
@@ -2048,7 +2060,7 @@ const L1ScheduleRules = {
       bs=weekend?(early?'11:00':'12:00'):(count>1&&!early?'12:00':'11:00');
     }else{
       start=weekend?'11:00':'13:00';end='22:00';
-      bs=weekend?(early?'15:00':'16:00'):(count===1||early?'17:00':'18:00');
+      bs=weekend?(early?'15:00':'16:00'):(early?'17:00':'18:00');
     }
     const be=this.formatMinutesToHHMM(this.parseTimeToMinutes(bs)+60);
     return {...spec,periods:[{start,end}],breakStart:bs,breakEnd:be,
@@ -5161,6 +5173,7 @@ class CalendarManager {
         isVacation: Boolean(item.isVacation),
         isDayOff: Boolean(item.isDayOff || item.color === 'GREEN')
       };
+      if (item.modeExplicit) out.modeExplicit = true;
       if (item.shiftType) out.shiftType = item.shiftType;
       if (Array.isArray(item.periods)) out.periods = item.periods.map(p => ({ start: p.start, end: p.end }));
       if (item.breakStart !== undefined) out.breakStart = item.breakStart;
@@ -5211,7 +5224,7 @@ class CalendarManager {
         <div class="col-header weekday-col">QUARTA</div>
         <div class="col-header weekday-col">QUINTA</div>
         <div class="col-header weekday-col">SEXTA</div>
-        <div class="col-header ${this.getYearMonthKey()==='2026-12'?'weekend-col':'weekday-col'}">SÁBADO</div>
+        <div class="col-header weekday-col">SÁBADO</div>
       `;
     }
 
@@ -5279,7 +5292,7 @@ class CalendarManager {
       }
 
       const dateObj = new Date(this.currentYear, this.currentMonth - 1, day);
-      const isWeekend = (dateObj.getDay() === 0 || (dateKey.startsWith('2026-12') && dateObj.getDay() === 6));
+      const isWeekend = dateObj.getDay() === 0;
       const isHoliday = Boolean(holidaysMap[dateKey]);
       const holidayName = holidaysMap[dateKey] || '';
       const isToday = isCurrentActualMonth && (today.getDate() === day);
@@ -5459,9 +5472,7 @@ class CalendarManager {
           slotEl.className = 'slot-item slot-turn-multi';
           if (turnIndex === 1 && workersInTurn.length > 1) slotEl.classList.add('shared-middle');
           const chipsElements = workersInTurn.map((w, wIdx) => {
-            const legacyDecember=dateKey.startsWith('2026-12');
-            const displayColor=w.isVacation||w.isDayOff||w.color==='GREEN'||legacyDecember ? w.color
-              : (isWeekend||isHoliday||(w.color==='RED'&&L1ScheduleRules.computeWorkerNetMinutes(w,turnIndex)===600)?'RED':'NORMAL');
+            const displayColor=L1ScheduleRules.getWorkerModeColor(w,turnIndex,dateKey);
             const colorClass = `color-${(displayColor || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
             const tip = window.L1ScheduleRules ? window.L1ScheduleRules.describeWorkerSchedule(w, turnIndex) : '';
             const safeTip = tip ? tip.replace(/"/g, '&quot;') : '';
@@ -5593,9 +5604,7 @@ class CalendarManager {
     if (!workerObj.isDayOff && workerObj.color !== 'GREEN') {
       const changedTurn=sourceTurnIndex!==null&&sourceTurnIndex!==turnIndex;
       if(!workerObj.isAdministrator&&!workerObj.isPlantonista&&!workerObj.isPartialPlantao){
-        const color=isWeekend?'RED':'NORMAL';
-        if(changedTurn||(!workerObj.customTime&&workerObj.color!==color)){
-          workerObj.color=color;
+        if(changedTurn){
           delete workerObj.customTime;delete workerObj.periods;delete workerObj.breakStart;delete workerObj.breakEnd;delete workerObj.breakLabel;
         }
       }
@@ -5646,6 +5655,7 @@ class CalendarManager {
     const { movedWorker, targetWorker, draftSource, draftTarget, isSwap } = sim;
 
     // 2. Ajusta cores dia útil vs fim de semana (sem alterar folga/férias) e marca plantonista movido como manual
+    movedWorker.color=L1ScheduleRules.getWorkerModeColor(movedWorker,source.turnIndex,source.dateKey);
     this.applyAutoShiftColorOnMove(movedWorker, targetDateKey, targetTurnIndex, source.turnIndex);
     const movedIsPlant = Boolean(movedWorker && (movedWorker.isPlantonista || window.L1ScheduleRules?.isPlantonistaByName(movedWorker.employeeName, allEmployees)));
     if (movedIsPlant) {
@@ -5655,6 +5665,7 @@ class CalendarManager {
     }
 
     if (isSwap && targetWorker) {
+      targetWorker.color=L1ScheduleRules.getWorkerModeColor(targetWorker,targetTurnIndex,targetDateKey);
       this.applyAutoShiftColorOnMove(targetWorker, source.dateKey, source.turnIndex, targetTurnIndex);
       const targetIsPlant = Boolean(targetWorker.isPlantonista || window.L1ScheduleRules?.isPlantonistaByName(targetWorker.employeeName, allEmployees));
       if (targetIsPlant) {
@@ -5751,7 +5762,7 @@ class CalendarManager {
         if (workers.length === 0) {
           this.appendPersonToShift(shiftNum, '', (dateObj.getDay() === 0) ? 'RED' : 'NORMAL', null);
         } else {
-          workers.forEach(w => this.appendPersonToShift(shiftNum, w.employeeName, w.color || 'NORMAL', w));
+          workers.forEach(w => this.appendPersonToShift(shiftNum, w.employeeName, L1ScheduleRules.getWorkerModeColor(w,shiftNum-1,dateKey), w));
         }
       }
     }
@@ -5802,6 +5813,11 @@ class CalendarManager {
     const isCustom = Boolean(workerMeta && (workerMeta.customTime || workerMeta.isPartialPlantao || workerMeta.periods?.length));
     const isOffOrVac = Boolean((workerMeta && (workerMeta.isDayOff || workerMeta.isVacation)) || selectedColor === 'GREEN');
 
+    rowEl.dataset.originalName = selectedEmp || '';
+    rowEl.dataset.originalColor = workerMeta?.color || selectedColor;
+    rowEl.dataset.originalModeColor = selectedColor;
+    rowEl.dataset.modeExplicit = workerMeta?.modeExplicit ? 'true' : 'false';
+    rowEl.dataset.modeChanged = 'false';
     rowEl.dataset.customTime = isCustom ? 'true' : 'false';
     rowEl.dataset.timeMode = initialMode;
     rowEl.dataset.isVacation = (workerMeta && workerMeta.isVacation) ? 'true' : 'false';
@@ -5815,8 +5831,8 @@ class CalendarManager {
         </select>
         <select class="select-input-modern color-select worker-color-select">
           <option value="NORMAL" ${selectedColor === 'NORMAL' ? 'selected' : ''}>Normal</option>
-          <option value="GREEN" ${selectedColor === 'GREEN' ? 'selected' : ''}>Verde (Folga)</option>
-          <option value="RED" ${selectedColor === 'RED' ? 'selected' : ''}>Vermelho (Fim Sem.)</option>
+          <option value="GREEN" ${selectedColor === 'GREEN' ? 'selected' : ''}>Folga</option>
+          <option value="RED" ${selectedColor === 'RED' ? 'selected' : ''}>Fim de Semana</option>
         </select>
         <button type="button" class="btn-icon-danger btn-remove-worker" title="Remover / Limpar" style="width: 32px; height: 32px; flex-shrink: 0;">
           <i data-lucide="x" style="width: 13px; height: 13px;"></i>
@@ -5974,6 +5990,7 @@ class CalendarManager {
     });
 
     colorSel?.addEventListener('change', () => {
+      rowEl.dataset.modeChanged='true';
       if (colorSel.value !== 'GREEN') {
         if (!rules.isAdministrator(employees.find(e=>e.name===nameSel.value))) rowEl.dataset.customTime = 'false';
         syncDefaultTimesForShift();
@@ -6072,13 +6089,16 @@ class CalendarManager {
         const isPlant = Boolean(empObj && window.L1ScheduleRules?.isPlantonista(empObj));
         const timeMode = row.dataset.timeMode === 'SPLIT' ? 'SPLIT' : 'CONTINUOUS';
 
+        const unchangedMode = row.dataset.originalName===name && row.dataset.modeChanged!=='true' && row.dataset.originalModeColor===color;
         const workerObj = {
           employeeName: name,
-          color: color,
+          color: unchangedMode ? (row.dataset.originalColor || color) : color,
           isDayOff: isDayOff,
           isVacation: isVacation,
           isPlantonista: isPlant
         };
+
+        if (row.dataset.modeExplicit==='true' || !unchangedMode) workerObj.modeExplicit=true;
 
         if (row.dataset.autoPlantonista === 'true' && isPlant && !isDayOff && !isVacation && row.dataset.customTime !== 'true') {
           workerObj.autoPlantonista = true;
@@ -6631,7 +6651,7 @@ class CalendarManager {
       const monthGenerated = validator ? validator.hasScheduleDataForMonth(allSchedules, ym) : Boolean(monthSched?.days);
       const rawDay = monthSched?.days?.[wd.dateKey] || null;
       const isDayGenerated = Boolean(monthGenerated && rawDay);
-      const isWeekend = (wd.dayOfWeek === 0 || (wd.dateKey.startsWith('2026-12') && wd.dayOfWeek===6) || Boolean(getBrazilianHolidays(wd.year)[wd.dateKey]));
+      const isWeekend = wd.dayOfWeek === 0 || Boolean(getBrazilianHolidays(wd.year)[wd.dateKey]);
       const isToday = (wd.dateKey === todayKey);
 
       const normalizedSlots = rawDay ? this.normalizeDaySlots(rawDay.slots) : [[], [], []];
@@ -6713,7 +6733,7 @@ class CalendarManager {
               }
             }
 
-            const nameColorCls = (isWeekend || (w.color === 'RED' && (wd.dateKey.startsWith('2026-12') || rules?.computeWorkerNetMinutes(w,t) === 600))) ? 'is-weekend-name' : '';
+            const nameColorCls = rules?.getWorkerModeColor(w,t,wd.dateKey)==='RED' ? 'is-weekend-name' : '';
             workingCards.push(`
               <div class="detailed-worker-card is-working-card turn-accent-${t}" ${dragAttrs}>
                 <div class="detailed-worker-name ${nameColorCls}">${safeName}</div>
