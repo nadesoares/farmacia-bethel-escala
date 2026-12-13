@@ -16,6 +16,12 @@
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   
   <link rel="stylesheet" href="css/style.css?v=13.6">
+  <style>
+    /* Datas vizinhas mantêm as cores de feriado e a legibilidade dos nomes. */
+    .calendar-day-cell.adjacent-month { border-style:dashed; }
+    .calendar-day-cell.adjacent-month:not(.is-weekend):not(.is-holiday):not(.is-today) { background:#f1f5f9; }
+    .calendar-day-cell.adjacent-month .day-header-badge { font-size:0.72em; white-space:nowrap; }
+  </style>
   <link rel="stylesheet" href="css/print.css?v=10.1" media="print">
 </head>
 <body>
@@ -118,6 +124,10 @@
             <button id="btn-dropdown-weekend-report" class="dropdown-item admin-only hidden">
               <i data-lucide="bar-chart-3" style="color: #0284c7;"></i>
               <span>Relatório Fins de Semana & Folgas</span>
+            </button>
+
+            <button id="btn-dropdown-overtime-report" class="dropdown-item admin-only hidden">
+              <i data-lucide="clock" style="color:#b91c1c;"></i><span>Horas Extras (H.E.)</span>
             </button>
 
             <!-- 👥 Equipe (Admin) -->
@@ -911,6 +921,27 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HORAS EXTRAS — valores calculados somente no navegador administrativo -->
+  <div id="modal-overtime-report" class="modal-overlay hidden" data-no-backdrop-close="true">
+    <div class="modal-box modern-modal" style="max-width:760px;width:95%;">
+      <div class="modal-header"><div class="modal-title-group"><div class="modal-icon-badge"><i data-lucide="clock"></i></div>
+        <div><h3>Horas Extras</h3><span id="overtime-report-month" class="text-xs text-muted"></span></div></div>
+        <button type="button" class="btn-close-modal" data-modal="modal-overtime-report"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body" style="padding:1rem;display:grid;gap:12px;">
+        <div class="text-xs text-muted">Horas previstas na escala, já incluídas na jornada total. Feriados nacionais: H.E. X2 automática; demais datas: lançamento manual. Confirme presença, feriados locais e compensações antes da folha.</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label style="display:grid;gap:4px;">Adicional H.E. normal (%)<input id="overtime-normal-percent" type="number" min="50" max="1000" step="1" value="50" class="select-input-modern" style="width:130px;"></label>
+          <span class="text-xs text-muted">H.E. X2 = 100% de adicional. Informe o valor da hora de cada funcionário abaixo.</span>
+        </div>
+        <div id="overtime-report-totals" style="padding:12px;border:1px solid #fecaca;border-radius:12px;background:#fff7f7;"></div>
+        <div id="overtime-report-rows" style="display:grid;gap:12px;"></div>
+        <div class="text-xs text-muted">Valores informados apenas para esta consulta; não são enviados à nuvem. Proprietários aparecem separados, sem cálculo de pagamento. Valor integral da H.E. e somente adicional são estimativas distintas.</div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-ghost" data-modal="modal-overtime-report">Fechar</button></div>
     </div>
   </div>
 
@@ -2039,6 +2070,54 @@ const L1ScheduleRules = {
   },
 
   // As cores do dia e a modalidade do colaborador são independentes.
+  // Classificação remuneratória independente da jornada e da cor original.
+  isOvertimeHoliday(dateKey) {
+    const year=Number(String(dateKey).slice(0,4));
+    const name=typeof getBrazilianHolidays==='function' && getBrazilianHolidays(year)[dateKey];
+    // Carnaval, Corpus Christi e Páscoa não são automaticamente feriados remuneráveis.
+    return Boolean(name && !['Carnaval','Corpus Christi','Páscoa'].includes(name));
+  },
+  getOvertimeInfo(worker, turnIndex, dateKey) {
+    if(!this.isWorkerWorking(worker))return {kind:null,minutes:0,pending:false};
+    const auto=this.isOvertimeHoliday(dateKey);
+    const kind=auto?'HE_X2':(['HE','HE_X2'].includes(worker.overtimeMode)?worker.overtimeMode:null);
+    if(!kind)return {kind:null,minutes:0,pending:false};
+    if(!worker.periods?.length)return {kind,minutes:0,pending:true};
+    const net=this.computeWorkerNetMinutes(worker,turnIndex);
+    if(auto)return {kind,minutes:net,pending:false};
+    const amount=Number(worker.overtimeMinutes);
+    if(!Number.isInteger(amount)||amount<=0||amount>net)return {kind,minutes:0,pending:true};
+    return {kind,minutes:amount,pending:false};
+  },
+  getOvertimeLabel(info) { return info.kind==='HE_X2'?'H.E. X2':info.kind==='HE'?'H.E.':''; },
+  getDisplayWorkerColor(worker,t,dateKey) {
+    return this.getOvertimeInfo(worker,t,dateKey).kind?'RED':this.getWorkerModeColor(worker,t,dateKey);
+  },
+  summarizeOvertime(schedules,dateKeys,employees,store) {
+    const people=new Map(),byName=new Map(employees.map(e=>[this.normalizeName(e.name),e]));
+    for(const key of dateKeys){
+      const day=schedules[key.slice(0,7)]?.days?.[key];
+      if(!day?.slots)continue;
+      const seen=new Set();
+      day.slots.forEach((slot,t)=>(Array.isArray(slot)?slot:slot.workers||[]).forEach(w=>{
+        if(!this.isWorkerWorking(w))return;
+        const n=this.normalizeName(w.employeeName);
+        if(seen.has(n))return;seen.add(n);
+        const emp=byName.get(n);
+        if(emp&&store?.isEmployeeOnVacationOnDate?.(emp,key))return;
+        const info=this.getOvertimeInfo(w,t,key);
+        if(!info.kind)return;
+        if(!people.has(n))people.set(n,{name:w.employeeName,owner:Boolean(w.isAdministrator||this.isAdministrator(emp)),normal:0,double:0,pending:0,entries:[]});
+        const p=people.get(n);
+        p.entries.push({date:key,...info});
+        if(info.pending)p.pending++;
+        else if(info.kind==='HE_X2')p.double+=info.minutes;
+        else p.normal+=info.minutes;
+      }));
+    }
+    return people;
+  },
+
   getWorkerModeColor(worker, turnIndex, dateKey) {
     if(this.isWorkerVacation(worker))return 'RED';
     if(this.isWorkerDayOff(worker))return 'GREEN';
@@ -4404,6 +4483,7 @@ class CalendarManager {
       this.highlightEmployee(e.target.value);
     });
 
+    document.getElementById('btn-dropdown-overtime-report')?.addEventListener('click',()=>this.openOvertimeReport());
     // Botão Relatório de Fins de Semana e Folgas
     document.getElementById('btn-open-weekend-report')?.addEventListener('click', () => {
       this.openWeekendReport();
@@ -4606,6 +4686,58 @@ class CalendarManager {
       window.app?.showToast('Escala de '+MONTH_NAMES[month-1]+'/'+year+' gerada!','success');
     }catch(err){window.app?.showToast(err.message||'Erro ao gerar escala','error');}
     finally{this.generatingL1=false;this.scheduler.pendingSundaySolo=null;}
+  }
+
+  openOvertimeReport() {
+    if(!this.store.isAdmin())return;
+    document.getElementById('more-actions-dropdown')?.classList.add('hidden');
+    const rules=L1ScheduleRules,ym=this.getYearMonthKey();
+    const all=this.store.getAllSchedules(),dateKeys=Object.keys(all[ym]?.days||{}).sort();
+    const people=Array.from(rules.summarizeOvertime(all,dateKeys,this.store.getEmployees(),this.store).values());
+    const list=document.getElementById('overtime-report-rows'),tot=document.getElementById('overtime-report-totals'),pct=document.getElementById('overtime-normal-percent');
+    if(!list||!tot||!pct)return;
+    list.replaceChildren();pct.value='50';
+    document.getElementById('overtime-report-month').textContent=MONTH_NAMES[this.currentMonth-1]+' / '+this.currentYear;
+    const money=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v);
+    const label=v=>rules.formatMinutesToLabel(v);
+    const controls=[];
+    const el=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(css)n.style.cssText=css;return n;};
+    for(const p of people){
+      const card=el('div',undefined,'border:1px solid #e2e8f0;border-radius:12px;padding:12px;display:grid;gap:8px;');
+      card.appendChild(el('strong',p.name+(p.owner?' · Proprietário (sem pagamento)':'')));
+      card.appendChild(el('div',label(p.normal)+' H.E.  •  '+label(p.double)+' H.E. X2','color:#b91c1c;font-weight:700;'));
+      const details=el('div',p.entries.map(e=>rules.formatDateBrShort(e.date)+' · '+rules.getOvertimeLabel(e)+' · '+(e.pending?'horário pendente':label(e.minutes))).join(' | '),'font-size:0.8rem;');
+      card.appendChild(details);
+      if(!p.owner){
+        const l=el('label','Valor da hora (R$)','display:grid;gap:4px;');
+        const input=el('input');input.type='number';input.min='0.01';input.step='0.01';input.placeholder='Informe o valor';input.className='select-input-modern';l.appendChild(input);card.appendChild(l);
+        const value=el('div','Informe o valor da hora para calcular.','font-weight:700;');card.appendChild(value);
+        controls.push({p,input,value});
+      }
+      list.appendChild(card);
+    }
+    const calc=()=>{
+      if(!this.store.isAdmin()){list.replaceChildren();tot.textContent='';return;}
+      const percent=Number(pct.value),validPercent=pct.value!==''&&Number.isFinite(percent)&&percent>=50&&percent<=1000;
+      let gross=0,extra=0,missing=0;
+      for(const {p,input,value} of controls){
+        const rate=Number(input.value);
+        if(!validPercent||input.value===''||!Number.isFinite(rate)||rate<=0||p.pending){
+          missing++;value.textContent=p.pending?'Há horários pendentes: confira a escala antes de calcular.':!validPercent?'Informe adicional de pelo menos 50%.':'Informe o valor da hora para calcular.';continue;
+        }
+        const g=rate*(p.normal/60*(1+percent/100)+p.double/60*2);
+        const a=rate*(p.normal/60*percent/100+p.double/60);
+        gross+=Math.round(g*100)/100;extra+=Math.round(a*100)/100;
+        value.textContent='Valor integral: '+money(g)+' · Somente adicional: '+money(a);
+      }
+      const payable=people.filter(p=>!p.owner);
+      const n=payable.reduce((s,p)=>s+p.normal,0),d=payable.reduce((s,p)=>s+p.double,0);
+      tot.textContent='Equipe: '+label(n)+' H.E. + '+label(d)+' H.E. X2 · '+(missing?'Subtotal calculado (faltam '+missing+' colaboradores): ':'Total estimado: ')+money(gross)+' · Somente adicional: '+money(extra);
+    };
+    controls.forEach(c=>c.input.addEventListener('input',calc));pct.oninput=calc;
+    if(!people.length)list.appendChild(el('p','Nenhuma hora extra registrada neste mês.'));
+    calc();window.app?.openModal('modal-overtime-report');
+    if(window.lucide)window.lucide.createIcons();
   }
 
   openWeekendReport() {
@@ -5174,6 +5306,7 @@ class CalendarManager {
         isDayOff: Boolean(item.isDayOff || item.color === 'GREEN')
       };
       if (item.modeExplicit) out.modeExplicit = true;
+      if (['HE','HE_X2'].includes(item.overtimeMode)) {out.overtimeMode=item.overtimeMode;out.overtimeMinutes=item.overtimeMinutes;}
       if (item.shiftType) out.shiftType = item.shiftType;
       if (Array.isArray(item.periods)) out.periods = item.periods.map(p => ({ start: p.start, end: p.end }));
       if (item.breakStart !== undefined) out.breakStart = item.breakStart;
@@ -5232,16 +5365,16 @@ class CalendarManager {
     const totalDaysInMonth = new Date(this.currentYear, this.currentMonth, 0).getDate();
     const firstDayIndex = firstDayDate.getDay();
 
-    for (let i = 0; i < firstDayIndex; i++) {
-      const emptyCell = document.createElement('div');
-      emptyCell.className = 'calendar-day-cell other-month';
-      gridEl.appendChild(emptyCell);
+    const totalCells=Math.max(35,Math.ceil((firstDayIndex+totalDaysInMonth)/7)*7);
+    const activeMonth=this.getYearMonthKey();
+    const allSchedules=this.store.getAllSchedules()||{};
+    const schedules={...allSchedules,[activeMonth]:schedule};
+    const todayKey=L1ScheduleRules.formatIsoDate(new Date());
+    const holidaysByYear=new Map();
+    const hasWorkers=new Map();
+    for(const [ym,s] of Object.entries(schedules)){
+      hasWorkers.set(ym,Boolean(s?.days&&Object.values(s.days).some(d=>(d.slots||[]).some(slot=>(slot.workers||[]).length>0))));
     }
-
-    const today = new Date();
-    const isCurrentActualMonth = (today.getFullYear() === this.currentYear && (today.getMonth() + 1) === this.currentMonth);
-
-    const holidaysMap = getBrazilianHolidays(this.currentYear);
 
     // Mapeamento de aniversariantes do mês atual
     const activeEmps = (this.store.getEmployees() || []).filter(e => e.status !== 'INACTIVE');
@@ -5264,23 +5397,28 @@ class CalendarManager {
           bDay = parseInt(parts[1], 10);
         }
       }
-      if (bMonth === this.currentMonth && !isNaN(bDay) && bDay >= 1 && bDay <= 31) {
-        if (!birthdayMap[bDay]) birthdayMap[bDay] = [];
-        birthdayMap[bDay].push(emp.name);
+      if(bMonth>=1&&bMonth<=12&&!isNaN(bDay)&&bDay>=1&&bDay<=31){
+        const key=bMonth+'-'+bDay;
+        if(!birthdayMap[key])birthdayMap[key]=[];
+        birthdayMap[key].push(emp.name);
       }
     });
 
-    const hasSavedWorkersInMonth = Boolean(
-      schedule &&
-      schedule.days &&
-      Object.values(schedule.days).some(d => (d.slots || []).some(s => (s.workers || []).length > 0))
-    );
-
-    for (let day = 1; day <= totalDaysInMonth; day++) {
-      const dateKey = `${this.currentYear}-${String(this.currentMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const rawDayData = (schedule.days && schedule.days[dateKey]) || { dayNumber: day, slots: [] };
-      const normalizedSlots = this.normalizeDaySlots(rawDayData.slots);
-      const vacEmpsOnDay = (hasSavedWorkersInMonth && this.store.getEmployeesOnVacationOnDate) ? this.store.getEmployeesOnVacationOnDate(dateKey) : [];
+    for(let i=0;i<totalCells;i++){
+      const dateObj=new Date(this.currentYear,this.currentMonth-1,1-firstDayIndex+i);
+      const day=dateObj.getDate(),month=dateObj.getMonth()+1,year=dateObj.getFullYear();
+      const dateKey=L1ScheduleRules.formatIsoDate(dateObj),ym=dateKey.slice(0,7);
+      const adjacent=ym!==activeMonth;
+      if(adjacent&&!this.store.isAdmin()){
+        const emptyCell=document.createElement('div');
+        emptyCell.className='calendar-day-cell other-month';
+        gridEl.appendChild(emptyCell);
+        continue;
+      }
+      const rawDayData=schedules[ym]?.days?.[dateKey]||{dayNumber:day,dayOfWeek:dateObj.getDay(),slots:[]};
+      const normalizedSlots=this.normalizeDaySlots(rawDayData.slots);
+      const birthdayNames=birthdayMap[month+'-'+day]||[];
+      const vacEmpsOnDay = (hasWorkers.get(ym) && this.store.getEmployeesOnVacationOnDate) ? this.store.getEmployeesOnVacationOnDate(dateKey) : [];
       if (vacEmpsOnDay.length > 0) {
         const vacNamesSet = new Set(vacEmpsOnDay.map(e => (e.name || '').trim().toUpperCase()));
         normalizedSlots[0] = normalizedSlots[0].filter(w => !vacNamesSet.has((w.employeeName || '').trim().toUpperCase()));
@@ -5291,11 +5429,12 @@ class CalendarManager {
         });
       }
 
-      const dateObj = new Date(this.currentYear, this.currentMonth - 1, day);
-      const isWeekend = dateObj.getDay() === 0;
-      const isHoliday = Boolean(holidaysMap[dateKey]);
-      const holidayName = holidaysMap[dateKey] || '';
-      const isToday = isCurrentActualMonth && (today.getDate() === day);
+      if(!holidaysByYear.has(year))holidaysByYear.set(year,getBrazilianHolidays(year));
+      const holidaysMap=holidaysByYear.get(year);
+      const isWeekend=dateObj.getDay()===0;
+      const isHoliday=Boolean(holidaysMap[dateKey]);
+      const holidayName=holidaysMap[dateKey]||'';
+      const isToday=todayKey===dateKey;
 
       const isCopiedSource = Boolean(this.copiedDayData && this.copiedDayData.dateKey === dateKey);
       const hasCopied = Boolean(this.copiedDayData && this.copiedDayData.slots);
@@ -5303,6 +5442,10 @@ class CalendarManager {
       const dayCell = document.createElement('div');
       dayCell.className = `calendar-day-cell ${isWeekend ? 'is-weekend' : ''} ${isHoliday ? 'is-holiday' : ''} ${isToday ? 'is-today' : ''} ${isCopiedSource ? 'is-copied-source' : ''} ${hasCopied ? 'has-copied-active' : ''}`;
       dayCell.dataset.dateKey = dateKey;
+      if(adjacent){
+        dayCell.classList.add('adjacent-month');
+        dayCell.dataset.adjacentMonth=ym;
+      }
       if (isHoliday) {
         dayCell.title = `Feriado Nacional: ${holidayName}`;
       }
@@ -5319,7 +5462,8 @@ class CalendarManager {
 
       const dayHeader = document.createElement('span');
       dayHeader.className = 'day-header-badge';
-      dayHeader.textContent = day;
+      dayHeader.textContent=adjacent?String(day).padStart(2,'0')+'/'+String(month).padStart(2,'0'):day;
+      dayHeader.title=dateKey.split('-').reverse().join('/');
       topRow.appendChild(dayHeader);
 
       if (isToday) {
@@ -5338,11 +5482,11 @@ class CalendarManager {
         topRow.appendChild(holBadge);
       }
 
-      if (birthdayMap[day] && birthdayMap[day].length > 0) {
+      if (birthdayNames.length > 0) {
         const bBadge = document.createElement('span');
         bBadge.className = 'birthday-badge-tag';
-        bBadge.textContent = '🎂 ' + birthdayMap[day].join(', ');
-        bBadge.title = `Aniversariante(s): ${birthdayMap[day].join(', ')} (Clique para comemorar! 🎉)`;
+        bBadge.textContent = '🎂 ' + birthdayNames.join(', ');
+        bBadge.title = `Aniversariante(s): ${birthdayNames.join(', ')} (Clique para comemorar! 🎉)`;
         bBadge.addEventListener('click', (e) => {
           e.stopPropagation();
           const rect = bBadge.getBoundingClientRect();
@@ -5431,7 +5575,7 @@ class CalendarManager {
 
       topbarEl.appendChild(dayHeaderGroup);
 
-      if (this.store.isAdmin()) {
+      if (this.store.isAdmin() && !adjacent) {
         const actionsEl = document.createElement('div');
         actionsEl.className = 'day-cell-actions';
 
@@ -5472,16 +5616,18 @@ class CalendarManager {
           slotEl.className = 'slot-item slot-turn-multi';
           if (turnIndex === 1 && workersInTurn.length > 1) slotEl.classList.add('shared-middle');
           const chipsElements = workersInTurn.map((w, wIdx) => {
-            const displayColor=L1ScheduleRules.getWorkerModeColor(w,turnIndex,dateKey);
+            const displayColor=L1ScheduleRules.getDisplayWorkerColor(w,turnIndex,dateKey);
+            const he=L1ScheduleRules.getOvertimeInfo(w,turnIndex,dateKey);
+            const heLabel=this.store.isAdmin()&&he.kind?' · '+L1ScheduleRules.getOvertimeLabel(he):'';
             const colorClass = `color-${(displayColor || 'NORMAL').toLowerCase()}${w.isVacation ? ' is-vacation' : ''}`;
             const tip = window.L1ScheduleRules ? window.L1ScheduleRules.describeWorkerSchedule(w, turnIndex) : '';
             const safeTip = tip ? tip.replace(/"/g, '&quot;') : '';
-            return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}</span>`;
+            return `<span class="worker-chip ${colorClass}" title="${safeTip}" draggable="${this.store.isAdmin()&&!adjacent}" data-emp="${w.employeeName}" data-color="${w.color || 'NORMAL'}" data-widx="${wIdx}" data-turn="${turnIndex}" data-date="${dateKey}">${w.employeeName}${heLabel}</span>`;
           }).join('<span class="slot-slash">/</span>');
           slotEl.innerHTML = chipsElements;
         }
 
-        if (this.store.isAdmin()) {
+        if (this.store.isAdmin() && !adjacent) {
           this.attachSlotDragAndDrop(slotEl, dateKey, turnIndex);
         }
 
@@ -5491,6 +5637,11 @@ class CalendarManager {
       dayCell.appendChild(slotsContainer);
 
       dayCell.addEventListener('click', () => {
+        if(adjacent&&this.store.isAdmin()){
+          // Os dias vizinhos são uma prévia. Abrir o mês real antes de editar.
+          this.currentYear=year;this.currentMonth=month;this.render();
+          return;
+        }
         if (this.store.isAdmin()) {
           if (this.hasJustDragged) {
             this.hasJustDragged = false;
@@ -5503,14 +5654,6 @@ class CalendarManager {
       gridEl.appendChild(dayCell);
     }
 
-    const totalRenderedCells = firstDayIndex + totalDaysInMonth;
-    const targetTotalCells = totalRenderedCells > 35 ? 42 : 35;
-    const remainingCells = targetTotalCells - totalRenderedCells;
-    for (let i = 0; i < remainingCells; i++) {
-      const emptyCell = document.createElement('div');
-      emptyCell.className = 'calendar-day-cell other-month';
-      gridEl.appendChild(emptyCell);
-    }
   }
 
   attachSlotDragAndDrop(slotEl, dateKey, turnIndex) {
@@ -5776,6 +5919,11 @@ class CalendarManager {
     if (!container) return;
 
     const turnIdx = shiftNum - 1;
+    const editDate=document.getElementById('edit-slot-date')?.value||'';
+    const holiday=L1ScheduleRules.isOvertimeHoliday(editDate);
+    const originalScheduleColor=selectedColor;
+    const initialOvertime=workerMeta?L1ScheduleRules.getOvertimeInfo(workerMeta,turnIdx,editDate):{kind:null};
+    if(initialOvertime.kind)selectedColor=initialOvertime.kind;
     const rowEl = document.createElement('div');
     rowEl.className = 'shift-worker-row shift-worker-card-row';
     rowEl.dataset.shiftNum = String(shiftNum);
@@ -5790,7 +5938,7 @@ class CalendarManager {
     const rules = window.L1ScheduleRules;
     const selectedEmployee = employees.find(e => e.name === selectedEmp);
     const defSpec = rules.isAdministrator(selectedEmployee)
-      ? rules.getAdministratorSpec(selectedEmployee) : rules.getModeShiftSpec(turnIdx, selectedColor);
+      ? rules.getAdministratorSpec(selectedEmployee) : rules.getModeShiftSpec(turnIdx, originalScheduleColor);
 
     const existingPeriods = (workerMeta && Array.isArray(workerMeta.periods) && workerMeta.periods.length > 0)
       ? workerMeta.periods
@@ -5813,8 +5961,9 @@ class CalendarManager {
     const isCustom = Boolean(workerMeta && (workerMeta.customTime || workerMeta.isPartialPlantao || workerMeta.periods?.length));
     const isOffOrVac = Boolean((workerMeta && (workerMeta.isDayOff || workerMeta.isVacation)) || selectedColor === 'GREEN');
 
+    rowEl.dataset.baseMode=originalScheduleColor==='RED'?'RED':'NORMAL';
     rowEl.dataset.originalName = selectedEmp || '';
-    rowEl.dataset.originalColor = workerMeta?.color || selectedColor;
+    rowEl.dataset.originalColor = workerMeta?.color || originalScheduleColor;
     rowEl.dataset.originalModeColor = selectedColor;
     rowEl.dataset.modeExplicit = workerMeta?.modeExplicit ? 'true' : 'false';
     rowEl.dataset.modeChanged = 'false';
@@ -5833,12 +5982,21 @@ class CalendarManager {
           <option value="NORMAL" ${selectedColor === 'NORMAL' ? 'selected' : ''}>Normal</option>
           <option value="GREEN" ${selectedColor === 'GREEN' ? 'selected' : ''}>Folga</option>
           <option value="RED" ${selectedColor === 'RED' ? 'selected' : ''}>Fim de Semana</option>
+          <option value="HE" ${selectedColor === 'HE' ? 'selected' : ''}>Hora extra normal (H.E.)</option>
+          <option value="HE_X2" ${selectedColor === 'HE_X2' ? 'selected' : ''}>Hora extra X2 (H.E. X2)</option>
         </select>
         <button type="button" class="btn-icon-danger btn-remove-worker" title="Remover / Limpar" style="width: 32px; height: 32px; flex-shrink: 0;">
           <i data-lucide="x" style="width: 13px; height: 13px;"></i>
         </button>
       </div>
 
+      <label class="worker-overtime-group hidden" style="display:grid;gap:4px;margin:6px 0;color:#b91c1c;font-size:.8rem;">
+        <span class="worker-overtime-hint">Informe as horas extras que já fazem parte do horário informado.</span>
+        <div class="worker-overtime-inputs" style="display:flex;gap:6px;align-items:center;">
+          <input type="number" min="0" max="24" step="1" class="select-input-modern worker-ot-hours" aria-label="Horas extras" value="${Number.isInteger(workerMeta?.overtimeMinutes)?Math.floor(workerMeta.overtimeMinutes/60):''}" placeholder="Horas" style="width:90px;"> h
+          <input type="number" min="0" max="59" step="1" class="select-input-modern worker-ot-minutes" aria-label="Minutos extras" value="${Number.isInteger(workerMeta?.overtimeMinutes)?workerMeta.overtimeMinutes%60:''}" placeholder="Min." style="width:80px;"> min
+        </div>
+      </label>
       <!-- Atalhos rápidos de Plantão Parcial (exibido quando selecionar Plantonista) -->
       <div class="plantao-quick-presets hidden">
         <span class="plantao-presets-label">⚡ Plantão rápido:</span>
@@ -5905,6 +6063,13 @@ class CalendarManager {
       const isPlant = Boolean(empObj && window.L1ScheduleRules?.isPlantonista(empObj));
       const hideTime = !empName || colVal === 'GREEN' || rowEl.dataset.isVacation === 'true';
 
+      const ot=holiday||['HE','HE_X2'].includes(colVal);
+      const otGroup=rowEl.querySelector('.worker-overtime-group');
+      otGroup?.classList.toggle('hidden',hideTime||!ot);
+      const otInputs=rowEl.querySelector('.worker-overtime-inputs');
+      otInputs?.classList.toggle('hidden',holiday);
+      const hint=rowEl.querySelector('.worker-overtime-hint');
+      if(hint)hint.textContent=holiday?'Feriado: toda a jornada líquida será H.E. X2 automaticamente.':'Informe somente o período extra já incluído nos horários abaixo.';
       if (timeBox) timeBox.classList.toggle('hidden', hideTime);
       if (presetsBox) presetsBox.classList.toggle('hidden', !(isPlant && !hideTime));
     };
@@ -5920,7 +6085,8 @@ class CalendarManager {
       activeRows.forEach(r => {
         const emp = employees.find(e => e.name === r.querySelector('.worker-name-select').value);
         const fixedWorking=rows.filter(x=>x.querySelector('.worker-name-select')?.value && x.querySelector('.worker-color-select')?.value!=='GREEN' && x.dataset.isVacation!=='true' && rules.isFixedEmployee(employees.find(e=>e.name===x.querySelector('.worker-name-select').value)));
-        const color=r.querySelector('.worker-color-select')?.value||'NORMAL';
+        const selection=r.querySelector('.worker-color-select')?.value||'NORMAL';
+        const color=['HE','HE_X2'].includes(selection)?(r.dataset.baseMode||'NORMAL'):selection;
         let idx=fixedWorking.indexOf(r);
         if(fixedWorking.length===2){
           const other=fixedWorking.find(x=>x!==r&&x.dataset.customTime==='true');
@@ -5965,6 +6131,7 @@ class CalendarManager {
     nameSel?.addEventListener('change', () => {
       rowEl.dataset.isVacation = 'false';
       rowEl.dataset.autoPlantonista = 'false';
+      if(holiday&&nameSel.value&&colorSel.value!=='GREEN')colorSel.value='HE_X2';
       const empObj = employees.find(e => e.name === nameSel.value);
       if (empObj && window.L1ScheduleRules?.isPlantonista(empObj) && empObj.onCallStart && empObj.onCallEnd) {
         rowEl.dataset.customTime = 'true';
@@ -5991,7 +6158,12 @@ class CalendarManager {
 
     colorSel?.addEventListener('change', () => {
       rowEl.dataset.modeChanged='true';
-      if (colorSel.value !== 'GREEN') {
+      if(holiday && colorSel.value!=='GREEN')colorSel.value='HE_X2';
+      if(['HE','HE_X2'].includes(colorSel.value)){
+        // Classificar remuneração não altera entrada, saída ou intervalo já digitados.
+        rowEl.dataset.customTime='true';
+      }else if (colorSel.value !== 'GREEN') {
+        rowEl.dataset.baseMode=colorSel.value;
         if (!rules.isAdministrator(employees.find(e=>e.name===nameSel.value))) rowEl.dataset.customTime = 'false';
         syncDefaultTimesForShift();
       }
@@ -5999,6 +6171,7 @@ class CalendarManager {
       this.refreshEditModalLiveWarnings();
     });
 
+    rowEl.querySelectorAll('.worker-ot-hours,.worker-ot-minutes').forEach(inp=>inp.addEventListener('input',()=>this.refreshEditModalLiveWarnings()));
     rowEl.querySelectorAll('.time-mini-input').forEach(inp => {
       inp.addEventListener('input', () => {
         rowEl.dataset.customTime = 'true';
@@ -6089,16 +6262,24 @@ class CalendarManager {
         const isPlant = Boolean(empObj && window.L1ScheduleRules?.isPlantonista(empObj));
         const timeMode = row.dataset.timeMode === 'SPLIT' ? 'SPLIT' : 'CONTINUOUS';
 
+        const isHE=['HE','HE_X2'].includes(color);
+        const editDate=document.getElementById('edit-slot-date')?.value||'';
+        const holiday=L1ScheduleRules.isOvertimeHoliday(editDate);
+        const baseColor=isHE?(row.dataset.baseMode||'NORMAL'):color;
         const unchangedMode = row.dataset.originalName===name && row.dataset.modeChanged!=='true' && row.dataset.originalModeColor===color;
         const workerObj = {
           employeeName: name,
-          color: unchangedMode ? (row.dataset.originalColor || color) : color,
+          color: unchangedMode ? (row.dataset.originalColor || baseColor) : baseColor,
           isDayOff: isDayOff,
           isVacation: isVacation,
           isPlantonista: isPlant
         };
 
         if (row.dataset.modeExplicit==='true' || !unchangedMode) workerObj.modeExplicit=true;
+        if(isHE&&!holiday&&!isDayOff&&!isVacation){
+          const hh=Number(row.querySelector('.worker-ot-hours')?.value||0),mm=Number(row.querySelector('.worker-ot-minutes')?.value||0);
+          workerObj.overtimeMode=color;workerObj.overtimeMinutes=hh*60+mm;
+        }
 
         if (row.dataset.autoPlantonista === 'true' && isPlant && !isDayOff && !isVacation && row.dataset.customTime !== 'true') {
           workerObj.autoPlantonista = true;
@@ -6271,6 +6452,17 @@ class CalendarManager {
           breakEnd: row.querySelector('.worker-break-end')?.value || ''
         });
 
+        if(res.valid && ['HE','HE_X2'].includes(color)&&!rules.isOvertimeHoliday(dateKey)){
+          const hh=Number(row.querySelector('.worker-ot-hours')?.value||0),mm=Number(row.querySelector('.worker-ot-minutes')?.value||0);
+          const p1s=row.querySelector('.worker-p1-start')?.value,p1e=row.querySelector('.worker-p1-end')?.value;
+          const p2s=row.querySelector('.worker-p2-start')?.value,p2e=row.querySelector('.worker-p2-end')?.value;
+          const test={employeeName:name,color:'NORMAL',periods:[{start:p1s,end:p1e}],breakStart:row.querySelector('.worker-break-start')?.value,breakEnd:row.querySelector('.worker-break-end')?.value};
+          if(mode==='SPLIT')test.periods.push({start:p2s,end:p2e});
+          const net=rules.computeWorkerNetMinutes(test,shiftNum-1),amount=hh*60+mm;
+          if(!Number.isInteger(hh)||hh<0||hh>24||!Number.isInteger(mm)||mm<0||mm>59||amount<=0||amount>net){
+            errors.push({code:'INVALID_WORKER_TIME',employeeName:name,dateKey,message:name+': informe uma quantidade de H.E. maior que zero e não superior às horas líquidas do turno.'});
+          }
+        }
         if (!res.valid) {
           row.classList.add('row-duplicate-conflict');
           res.errors.forEach(msg => {
@@ -6733,10 +6925,12 @@ class CalendarManager {
               }
             }
 
-            const nameColorCls = rules?.getWorkerModeColor(w,t,wd.dateKey)==='RED' ? 'is-weekend-name' : '';
+            const nameColorCls = rules?.getDisplayWorkerColor(w,t,wd.dateKey)==='RED' ? 'is-weekend-name' : '';
+            const he=rules.getOvertimeInfo(w,t,wd.dateKey);
+            const heLabel=isAdmin&&he.kind?' · '+rules.getOvertimeLabel(he)+(he.pending?' (pendente)':' · '+rules.formatMinutesToLabel(he.minutes)):'';
             workingCards.push(`
               <div class="detailed-worker-card is-working-card turn-accent-${t}" ${dragAttrs}>
-                <div class="detailed-worker-name ${nameColorCls}">${safeName}</div>
+                <div class="detailed-worker-name ${nameColorCls}">${safeName}${heLabel}</div>
                 ${linesHtml}
               </div>
             `);
@@ -6992,6 +7186,15 @@ class CalendarManager {
       this.renderMonthlySummaryStats(schedule, statsContainer, titleEl, incompleteBadge, rules);
     }
 
+    const all=this.store.getAllSchedules();
+    const keys=this.activeView==='detailed'?this.getDetailedOperationalWeekDates().map(w=>w.dateKey):Object.keys(schedule?.days||{});
+    const he=rules.summarizeOvertime(all,keys,this.store.getEmployees(),this.store);
+    statsContainer.querySelectorAll('.stat-chip-pill').forEach(chip=>{
+      const p=he.get(rules.normalizeName(chip.dataset.emp));if(!p)return;
+      const badge=document.createElement('span');badge.className='stat-chip-badge stat-badge-warn';
+      badge.textContent=[p.normal?rules.formatMinutesToLabel(p.normal)+' H.E.':'',p.double?rules.formatMinutesToLabel(p.double)+' H.E. X2':'',p.pending?'H.E. pendente':''].filter(Boolean).join(' · ');
+      chip.querySelector('.stat-chip-badges')?.appendChild(badge);
+    });
     this.syncSummaryHighlightChips();
   }
 
@@ -9869,7 +10072,10 @@ class App {
     const isAdmin = this.store.isAdmin();
     document.body.classList.toggle('is-admin', isAdmin);
     if (!isAdmin) {
-      for (const id of ['modal-month-team', 'modal-confirm-clear-month', 'modal-weekend-report']) {
+      document.getElementById('overtime-report-rows')?.replaceChildren();
+      const otTotal=document.getElementById('overtime-report-totals');if(otTotal)otTotal.textContent='';
+      const otPct=document.getElementById('overtime-normal-percent');if(otPct){otPct.value='50';otPct.oninput=null;}
+      for (const id of ['modal-month-team', 'modal-confirm-clear-month', 'modal-weekend-report','modal-overtime-report']) {
         document.getElementById(id)?.classList.add('hidden');
       }
     }
