@@ -1,59 +1,30 @@
-# Escalas da Farmácia Bethel — Loja 1
+# Escalas da Farmácia Bethel — Loja 1 (L1)
 
-A partir de dezembro de 2026, a geração segue as regras abaixo. Escalas salvas continuam como estão até que o administrador edite ou gere o mês novamente. Meses anteriores a dezembro de 2026 são históricos.
+Regras aprovadas em 13/12/2026. Escalas existentes são preservadas. Este documento rege a página de produção (index.html) da L1; a L2 é independente.
 
-## 1. Equipe do mês
+1. Semana de domingo a sábado em calendário, resumo e avisos, inclusive nas viradas de mês/ano.
+2. Domingos e feriados destacados em vermelho; sábado normal. A modalidade e os períodos reais são independentes do destaque visual.
+3. Turmas configuráveis, uma pessoa e duas pessoas. Padrão: Djane e Lilian/Maurício.
+4. Alternância de domingos determinada pelo espelho de dezembro/2026; mudanças de turma valem para a semana iniciada no domingo.
+5. Sábados: todos trabalham na geração automática.
+6. Se uma pessoa folgar no domingo, uma poderá folgar na quinta; se duas folgarem, ninguém folga na quinta.
+7. Exatamente duas folgas semanais e no máximo uma pessoa de folga por dia de segunda a sábado. Alterações manuais continuam permitidas.
+8. Domingo automático dos fixos: abertura de 07h a 18h (10h líquidas). Um funcionário: intervalo 12h–13h. Dois: 11h–12h e 12h–13h.
+9. Segunda a sábado: jornada normal de 8h líquidas. Sem compensação de 9h durante a semana.
+10. Avisos informativos: abaixo de 40h ou acima de 42h; menos ou mais de duas folgas. Semana incompleta: totais parciais, sem falta prematura. Excesso já comprovado pode ser sinalizado. Férias são afastamentos. Horários reais prevalecem na soma.
+11. Evitar folga domingo e segunda consecutivamente na geração; permitir escolha manual.
+12. Três fixos trabalhando: um na abertura e dois no fechamento, com intervalos 17h–18h e 18h–19h.
+13. Rodízio contínuo da abertura de sábado (ciclo de três), ancorado no espelho.
+14. Modalidades de abertura/fechamento: Normal (8h, intervalo 1h), Fim de Semana (10h, intervalo 1h), Folga (0h). Abertura Fim de Semana 07h–18h, fechamento 11h–22h com intervalo 16h–17h; em dupla no fechamento, 15h–16h e 16h–17h. Horários quebrados e personalizados fora do 5x2 são preservados.
 
-- Somente os balconistas ativos selecionados participam da escala 5x2. Cada semana de segunda a domingo tem cinco jornadas de oito horas e duas folgas em condições normais.
-- O cargo Administrador identifica o trabalho dos proprietários na escala. O acesso administrativo ao sistema continua independente desse cargo.
-- O cadastro mantém a escolha de sexo e aceita cadastros antigos pendentes sem inferir pelo nome.
-- O plantonista é opcional. Quando houver plantonista disponível selecionado para o mês, a geração o inclui somente no intermediário de sexta a domingo com menos de três balconistas em serviço. Ajustes e retiradas manuais valem por data. A falta de cadastro de plantonista, por si só, não dispara aviso.
+## Espelho imutável
 
-## 2. Turnos dos balconistas
+Os 31 dias reais de dezembro/2026 ficam armazenados separadamente em variável protegida da Vercel, sem copiar escalas pessoais para o repositório público. A restauração de dezembro reproduz a referência integral (inclusive períodos, intervalos e ordem dos nomes). A Djane do dia 6 já constava na nuvem na modalidade Fim de Semana. Não recalcular dados históricos para impor as regras futuras. O botão Gerar Escala em outros meses preenche somente os dias sem escala, mantendo datas já gravadas. As regras novas prevalecem nas gerações; a referência de dezembro prevalece sobre conflitos nesse mês.
 
-| Turno | Horários | Intervalo |
-| --- | --- | --- |
-| Abertura | 07h–16h | 11h–12h |
-| Intermediário | 08h–12h e 16h–20h | 12h–16h |
-| Fechamento | 13h–22h | 18h–19h |
+## Regras operacionais preservadas
 
-Nos dias em que trabalha, Djane fica no fechamento de segunda a quinta. Na sexta, fica na abertura ou no intermediário. O gerador não bloqueia a transição de quinta para sexta por descanso inferior a 11h. Essa preferência operacional requer conferência trabalhista.
-
-A distribuição automática de dois, três e quatro balconistas segue, respectivamente, 1/0/1, 1/1/1 e 2/0/2, na ordem abertura, intermediário e fechamento. Com apenas um, o padrão é fechamento, ressalvada a sexta de Djane. As escolhas manuais dos turnos dos balconistas são preservadas.
-
-## 3. Intermediário e cobertura dos proprietários
-
-Todos os funcionários fora do 5x2 (administradores e plantonistas) ficam no 2º turno, junto ao balconista do intermediário quando houver. Cada pessoa mantém seus próprios períodos, pausas e horas. A regra vale para geração, edição, cópia e arraste, inclusive em trocas. Escalas já salvas são agrupadas na exibição sem precisar gerar o mês novamente.
-
-- José Rodrigues trabalha das 07h às 10h e das 15h às 18h.
-- Lindalva trabalha das 10h às 13h e das 18h às 22h.
-- Ambos entram diariamente quando selecionados e disponíveis, inclusive com intermediário. O gerador pode estender um período adjacente para cobrir uma lacuna, alternando a prioridade entre eles.
-- As horas dos proprietários aparecem nos resumos. Eles ficam fora do rodízio, das duas folgas obrigatórias e dos alertas de domingos, sexto dia e 42 horas. Seus horários contam para a cobertura.
-
-## 4. Folgas e rodízio
-
-- Para três ou quatro balconistas, a folga principal avança de segunda para terça, quarta, sexta e volta à segunda, com ajustes por disponibilidade. O ciclo continua entre meses e anos.
-- Os domingos alternam. A geração automática não combina folga no domingo com folga na segunda imediatamente seguinte. Quando uma das datas está em outro mês, considera a escala já salva desse mês. O Admin pode marcar e salvar as duas folgas consecutivas manualmente. Cada data conta na sua própria semana de segunda a domingo. Gerar o mês novamente reaplica as regras automáticas.
-- Quem trabalha no domingo recebe uma segunda folga distribuída entre os dias permitidos. O sábado é uma alternativa para equilibrar o efetivo e revezar a folga de fim de semana entre todos. A quinta fica reservada ao trabalho regular.
-
-## 5. Exceções
-
-- No aniversário, a folga ocupa uma das duas folgas da semana, inclusive na quinta ou no sábado. Se já for folga, o número de folgas permanece igual. Na segunda após domingo de folga prevalece a regra de evitar essa sequência.
-- Em feriado de segunda sem ninguém de folga, a geração pode transferir uma folga elegível para essa data.
-- As folgas aparecem em verde riscado no turno previsto. As férias incluem início e fim e aparecem em vermelho riscado no segundo turno. Os dois tipos de ausência ficam fora da cobertura.
-
-## 6. Avisos Informativos (Admin)
-- **Aviso A — Domingos Consecutivos**: avisa já no 2º domingo seguido (cruzando meses) e informa quando excede o limite individual (`F` / pendente: domingos alternados; `M`: pelo menos 1 folga a cada 3 domingos).
-- **Aviso B — Menos de 2 Folgas na Semana**: conta apenas folgas explicitamente registradas (diferenciando dia trabalhado, folga explícita, férias, dia gerado sem atribuição e parte da semana ainda não gerada).
-- **Aviso C — Mais de 42h na Semana**: soma em minutos descontando intervalos; `42h00` não avisa, `42h01+` dispara aviso (somente para balconistas).
-- **Anti-duplicidade por Data (Bloqueante)**: cada funcionário só pode aparecer 1 vez por data (considerando Abertura, Intermediário, Fechamento, folga e férias), validado tanto no arrastar e soltar quanto no modal de edição do dia.
-- **Aviso de 6º Dia de Trabalho (Informativo)**: avisa se um fixo ficar escalado em 6 ou 7 datas distintas de trabalho na semana Segunda–Domingo (mesmo com carga <= 40h), permitindo salvar e retirando o aviso ao voltar para 5 dias.
-- **Preservação de Turnos Manuais**: a distribuição padrão vale na geração automática; ajustes manuais de turnos dos fixos são preservados ao salvar, reabrir e recarregar (o recálculo automático do plantonista altera apenas o próprio plantonista).
-
-
-## 7. Aba Detalhado, Horários Livres e Cobertura da Farmácia
-- **Aba Detalhado (semanal)**: exibe uma semana por vez (Domingo a Sábado no Admin e no Público, mantendo o cálculo semanal 5x2 de Segunda a Domingo no rodapé ("Resumo da escala · Seg DD/MM a Dom DD/MM") e nos avisos) com nomes, horários e intervalos visíveis diretamente dentro de cada dia, destaque discreto em Hoje e suporte à virada de mês e ano.
-- **Horários Livres com Precisão de Minutos**: cada colaborador aceita modo Contínuo (entrada, intervalo, retorno, saída) ou 2 Períodos (turno quebrado), permitindo períodos consecutivos (ex.: 13:00 → 13:00 sem sobreposição nem lacuna) e bloqueando sobreposições ou ordem inválida.
-- **Cobertura da Farmácia (Admin)**: valida cobertura minuto a minuto durante o expediente (padrão 07:00 às 22:00 ou horário específico da data), contando balconistas, administradores e plantonistas ativos, descontando intervalos, lacunas de turno quebrado, folgas e férias. Exibe prévia antes de salvar e aviso no próprio dia da aba Detalhado (somente Admin, permitindo salvar).
-
-- **Resumo Mensal e Resumo da Semana (Admin)**: o rodapé do Calendário exibe dias trabalhados, folgas explícitas e selo de Férias por pessoa; o rodapé do Detalhado exibe horas líquidas, folgas da semana (omitindo folgas zeradas dos administradores e plantonistas), selo de Férias, indicador de Semana incompleta para totais parciais, destaque por toque no colaborador e detalhe das horas com limite de aviso de **42h** para balconistas (42h00 normal; 42h01 destaca em vermelho e informa o excedente, preservando a geração padrão de 5×8h = 40h).
+- Proprietários e plantonistas permanecem no intermediário, fora da contagem 5x2. José Rodrigues e Lindalva mantêm os períodos do espelho; não estender automaticamente suas jornadas.
+- Plantonista opcional, somente no intermediário nos dias de sexta a domingo com menos de três fixos em serviço, respeitando as escolhas manuais. Férias continuam na linha do meio como afastamento.
+- Alterações manuais, períodos livres, prevenção de duplicidade, verificação de cobertura, aviso de sexto dia e aviso de domingos consecutivos permanecem disponíveis.
+- A geração automática deste espelho exige três fixos selecionados. Outros efetivos podem ser organizados manualmente, para não gerar regras incompatíveis com o modelo de uma turma de um e outra de dois.
+- O calendário não garante regularidade trabalhista: intervalos entre expedientes e regime de compensação precisam ser verificados à parte. Horários existentes não são corrigidos automaticamente.
